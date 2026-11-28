@@ -76,9 +76,9 @@ Admin commands require the Discord role named by `DEFAULT_ROLE` (default `Admin`
 | In game (RCON) | `/tpto <player> <x> <y> [z]`, `/godmode`, `/invisible`, `/noclip`, `/kick`, `/ban`, `/unban`, `/horde <count> [player]`, `/weather`, `/chopper`, `/addvehicle`, `/save`, `/gamecmd <command>` (any in-game admin command as typed in game; `quit` refused) |
 | Siege Night | `/siegestatus`, `/siegestart`, `/siegestop`, `/siegeschedule <day>` |
 | Drops | `/airdrop [player] [crate]`, `/airdropstatus`, `/supplyevent`, `/supplyeventstatus` |
-| Whitelist | `/whitelistsetup`, `/whitelistadd`, `/whitelistmodify`, `/whitelistlist`, `/whitelistremove`, `/whitelistcancel`, `/whitelistrolesync` |
+| Whitelist | `/whitelistsetup`, `/whitelistadd`, `/whitelistmodify`, `/whitelistlist`, `/whitelistremove`, `/whitelistclear`, `/whitelistcancel`, `/whitelistrolesync` |
 | Features | `/enable <feature>`, `/disable <feature>` |
-| Seasons | `/seasonreset <season> confirm:RESET SEASON [whitelist_role]`, `/seasoninfo` (see below) |
+| Seasons | `/seasonreset <season> confirm:RESET SEASON`, `/seasoninfo` (see below) |
 | Panels | `/adminpanel`, `/playerpanel` (see below) |
 
 ### Restart flow
@@ -266,18 +266,38 @@ empties it:
 | Discord-to-PZ links | `rank_links.json` | Empty, as `/unlinkall` (rank roles come off). Everyone can `/linkme` or apply again |
 
 The archive folder also holds `season.json` (which season ended, when, who reset it, rows archived).
-`whitelist_role:True` also takes the whitelist role from everyone who has it (default: kept).
 Anything other than `RESET SEASON` in `confirm` changes nothing.
 
+It also takes back what the bot gave during the season:
+
+| Given | After the reset |
+|---|---|
+| Server whitelist accounts of approved requests | Removed over RCON, as `/whitelistclear` does (see below). With the server offline none are removed: the reply lists them; remove them with `/whitelistremove` once the server is up (the new requests file is empty, so `/whitelistclear` won't find them) |
+| Whitelist role (`WHITELIST_ROLE_ID`) | Taken from everyone who has it |
+| Rank roles (`RANK_LADDER_ROLES`) | Taken from everyone who has one, linked or not |
+
+So everyone applies for the whitelist again. Accounts added by hand on the server (not through a request)
+stay.
+
 The bot's own settings stay: feature toggles, restart and mod-update state, the 24-hour player graph.
-Data on the game server is not touched: server accounts (`db/<server>.db`), Aegis stats (the death card's
-"server deaths" total), the Barangay Tales export. Wipe or reset those with the server.
+Other data on the game server is not touched: characters (`players.db` in the save), Aegis stats (the death
+card's "server deaths" total), the Barangay Tales export. Wipe or reset those with the server.
 
 `season_state.json` keeps the current season and the list of archived ones (`/seasoninfo`). After a reset the
 bot no longer seeds known players from the server (Aegis, `db/<server>.db`), so last season's players are
 not counted as returning; a player is known from their first join this season.
 
 To restore a season, stop the bot and copy the files from its archive folder back into `bot/`.
+
+### Clear the whitelist
+
+`/whitelistclear confirm:CLEAR WHITELIST [reason]` (admin; **Clear all** on the admin panel's Whitelist card)
+removes the server account of every approved request (`removeuser` + `removeSteamID` over RCON, as
+**Delete Account**). Staff accounts (access level above player on the server) and accounts added on the
+server without a request stay. For each account removed it marks the request deleted (the reason goes in
+`Notes`), unlinks the Discord account and takes the whitelist role, so the player can apply again. With the
+server offline nothing changes. Anything other than `CLEAR WHITELIST` in `confirm` changes nothing.
+`/seasonreset` removes the same accounts as part of a new season.
 
 ### Season reset: unlink everyone
 

@@ -83,6 +83,7 @@ _COMMANDS: dict[str, list[tuple[str, str]]] = {
         ("/whitelistmodify <username> <steamid> [new…]", "Modify a whitelisted user's password/username/SteamID. [admin]"),
         ("/whitelistlist", "List all whitelisted users. [admin]"),
         ("/whitelistremove <username> [reason]", "Delete a server account: unlink it from Discord and take the whitelist role. [admin]"),
+        ("/whitelistclear confirm:CLEAR WHITELIST [reason]", "Remove the server account of every approved request (staff kept): marks the requests deleted, unlinks them and takes the whitelist role. [admin]"),
         ("/whitelistrolesync", "Give the whitelist role to everyone with an approved request. [admin]"),
         ("/whitelistcancel <member> [reason]", "Cancel a member's pending whitelist request so they can apply again. [admin]"),
     ],
@@ -99,7 +100,7 @@ _COMMANDS: dict[str, list[tuple[str, str]]] = {
         ("/supplyeventstatus", "Show supply event status. [admin]"),
     ],
     "🗓️ Seasons": [
-        ("/seasonreset <season> confirm:RESET SEASON [whitelist_role]", "Start a new season: archive the bot's deaths, known players, whitelist requests and links, then start them empty. [admin]"),
+        ("/seasonreset <season> confirm:RESET SEASON", "Start a new season: archive the bot's deaths, known players, whitelist requests and links, then start them empty; remove the approved whitelist accounts and take the whitelist and rank roles. [admin]"),
         ("/seasoninfo", "The current season and the archived ones. [admin]"),
     ],
     "🔔 Notifications": [

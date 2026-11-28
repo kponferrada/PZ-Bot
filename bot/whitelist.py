@@ -40,6 +40,8 @@ Flow:
        the whitelist role away, records the reason in `Notes`, and updates the
        form. The character stays in the world's players.db (see README).
        `/whitelistremove` does the same without a request card.
+       `/whitelistclear confirm:CLEAR WHITELIST` does it for every approved
+       request at once (staff accounts kept); `/seasonreset` reuses it.
      Name and password changes are refused while the player is online, update
      the CSV and the card, and DM the requester their new login.
 
@@ -80,6 +82,8 @@ import roles
 import sftp_client
 
 _DEFAULT_CSV = "whitelist_requests.csv"
+
+CLEAR_CONFIRM = "CLEAR WHITELIST"
 
 _CSV_HEADERS = ["Timestamp", "Username", "Password", "Discord Username", "SteamID",
                 "Code", "withCharacterLore", "isWhitelisted", "Whitelisted By", "Notes",
@@ -201,6 +205,39 @@ def whitelisted_requesters(rows: list) -> list:
         if _is_whitelisted(row) and did.isdigit() and did not in out:
             out.append(did)
     return out
+
+
+def accounts_to_remove(rows: list, server_rows: list | None) -> tuple[list, list]:
+    """The server accounts the bot gave this season: approved requests (once per
+    username, any case). `server_rows` is the server whitelist ({username, steamid,
+    role}) or None when it couldn't be read. A known account whose access level is
+    above player (role > 2) is staff and kept; with the server list read, an
+    account no longer on it is skipped.
+    -> ([(username, steamid)] to remove, [usernames kept as staff])."""
+    server = None if server_rows is None else {
+        (r.get("username") or "").strip().lower(): r for r in server_rows}
+    remove, staff, seen = [], [], set()
+    for row in rows:
+        name = (row.get("Username", "") or "").strip()
+        key = name.lower()
+        if not name or key in seen or (row.get("isWhitelisted", "") or "").strip().lower() != "true":
+            continue
+        seen.add(key)
+        steam = (row.get("SteamID", "") or "").strip()
+        if server is not None:
+            account = server.get(key)
+            if account is None:
+                continue
+            try:
+                level = int(account.get("role") if account.get("role") is not None else 2)
+            except (TypeError, ValueError):
+                level = 2
+            if level > 2:
+                staff.append(name)
+                continue
+            steam = (account.get("steamid") or "").strip() or steam
+        remove.append((name, steam))
+    return remove, staff
 
 
 def requester_for_username(rows: list, username: str) -> str:
@@ -1289,6 +1326,50 @@ class WhitelistCog(commands.Cog):
             ephemeral=True)
         print(f"[Whitelist] Deleted account {username} (request {request_id}): {reason}")
 
+    async def remove_approved_accounts(self, rows: list) -> tuple[list, list]:
+        """Remove the server account of every approved request in `rows` (staff
+        kept, see accounts_to_remove). Server only: the CSV, links and roles are
+        the caller's. -> (usernames removed, lines for the admin)."""
+        server_rows = await self._read_server_whitelist() or None  # [] = couldn't read
+        remove, staff = accounts_to_remove(rows, server_rows)
+        notes = []
+        if staff:
+            notes.append("Server accounts kept (staff): " + ", ".join(f"**{n}**" for n in staff))
+        if not remove:
+            notes.append("Server accounts: no approved account to remove.")
+            return [], notes
+        removed, failed = [], []
+        for name, steam in remove:
+            err, _cmd = await self._remove_whitelist_user_rcon(name, steam)
+            if err and not removed and "offline" in err:
+                notes.append(f"\u26a0\ufe0f Server accounts: none removed, {err}. Accounts still on "
+                             "the server: " + ", ".join(n for n, _ in remove))
+                return [], notes
+            if err:
+                failed.append(f"{name} ({err})")
+            else:
+                removed.append(name)
+        print(f"[Whitelist] Removed {len(removed)} approved account(s): {removed}; failed: {failed}")
+        notes.append(f"Server accounts removed: **{len(removed)}**.")
+        if failed:
+            notes.append("\u26a0\ufe0f Not removed: " + "; ".join(failed))
+        return removed, notes
+
+    def mark_deleted(self, usernames: list, note: str) -> int:
+        """Mark the approved requests of `usernames` (any case) as deleted, as
+        Delete Account does, so their requesters can apply again. -> rows changed."""
+        names = {(u or "").strip().lower() for u in usernames}
+        rows = self._read_csv()
+        count = 0
+        for row in rows:
+            if _is_whitelisted(row) and (row.get("Username", "") or "").strip().lower() in names:
+                row["isWhitelisted"] = "false"
+                row["Notes"] = note
+                count += 1
+        if count:
+            self._write_csv(rows)
+        return count
+
     # ---- approved card: rename / password / status --------------------------
 
     def _approved_request(self, request_id: str) -> tuple[dict | None, str]:
@@ -1703,6 +1784,48 @@ class WhitelistCog(commands.Cog):
         await interaction.followup.send(msg, ephemeral=True)
         print(f"[Whitelist] Removed {username} (SteamID {steamid or '-'}) "
               f"by {interaction.user}; reason: {reason or '-'}")
+
+    @app_commands.command(
+        name="whitelistclear",
+        description="Remove the server account of every approved whitelist request.",
+    )
+    @app_commands.describe(confirm=f"Type {CLEAR_CONFIRM} to confirm", reason="Reason (optional)")
+    async def cmd_whitelist_clear(self, interaction: discord.Interaction, confirm: str,
+                                  reason: str = None) -> None:
+        if not self._is_admin(interaction):
+            await interaction.response.send_message(
+                "\u274c You don't have permission to manage the whitelist.", ephemeral=True)
+            return
+        if " ".join((confirm or "").split()).upper() != CLEAR_CONFIRM:
+            await interaction.response.send_message(
+                f"Nothing changed. To clear the whitelist, type `{CLEAR_CONFIRM}` in `confirm`.",
+                ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        by = str(interaction.user)
+        note = f"Whitelist cleared by {by}" + (f": {reason.strip()}" if reason and reason.strip() else "")
+        async with self._submit_lock:  # no request is saved while the CSV is rewritten
+            rows = self._read_csv()
+            removed, notes = await self.remove_approved_accounts(rows)
+            marked = self.mark_deleted(removed, note)
+        rank_cog = self.bot.get_cog("RankSync")
+        unlinked = roles_taken = 0
+        for name in removed:
+            if rank_cog is not None:
+                unlinked += len(await rank_cog.unlink_account(name))
+            did = requester_for_username(rows, name)
+            if did:
+                result, _line = await roles.set_member_role(interaction.guild, did, self._role_id, False,
+                                                            f"Whitelist: {note}")
+                roles_taken += result == roles.TAKEN
+        if removed:
+            notes.append(f"Requests marked deleted: **{marked}** (they can apply again). "
+                         f"Unlinked: **{unlinked}**. Whitelist role taken: **{roles_taken}**.")
+        await interaction.followup.send(embed=discord.Embed(
+            title="\U0001f5d1\ufe0f Whitelist Cleared" if removed else "\U0001f5d1\ufe0f Whitelist Clear",
+            description="\n".join(notes), colour=discord.Colour.red()), ephemeral=True)
+        print(f"[Whitelist] /whitelistclear by {by}: removed {len(removed)}, marked {marked}, "
+              f"unlinked {unlinked}, roles {roles_taken}")
 
     @app_commands.command(
         name="whitelistrolesync",

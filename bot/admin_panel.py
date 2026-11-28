@@ -66,6 +66,7 @@ GROUPS = (
         Action("whitelistmodify", "Modify", "whitelistmodify", "✏️", BLUE),
         Action("whitelistremove", "Remove", "whitelistremove", "\U0001f5d1️", RED),
         Action("whitelistcancel", "Cancel request", "whitelistcancel", "\U0001f6ab"),
+        Action("whitelistclear", "Clear all", "whitelistclear", "\U0001f9f9", RED),
         Action("whitelistlist", "List", "whitelistlist", "\U0001f4cb"),
         Action("whitelistrolesync", "Sync roles", "whitelistrolesync", "\U0001f3ad"),
         Action("whitelistsetup", "Post apply panel", "whitelistsetup", "\U0001f4cc"),

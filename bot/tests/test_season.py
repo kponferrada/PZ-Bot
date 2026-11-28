@@ -93,3 +93,39 @@ def test_state_history_and_fresh_flag(tmp_path):
 def test_slug():
     assert season.slug("Season 3: Tag-ulan!") == "season-3-tag-ulan"
     assert season.slug("") == "season" and season.archive_name("", _NOW).endswith("-previous")
+
+
+def _rows(*items):
+    return [{"Username": u, "SteamID": s, "isWhitelisted": w} for u, s, w in items]
+
+
+def test_accounts_to_remove_takes_approved_once():
+    rows = _rows(("Juan", "1", "true"), ("juan", "1", "true"), ("Ana", "2", "false"), ("Pedro", "", "TRUE"))
+    remove, staff = whitelist.accounts_to_remove(rows, None)
+    assert remove == [("Juan", "1"), ("Pedro", "")]
+    assert staff == []
+
+
+def test_accounts_to_remove_keeps_staff_and_skips_gone():
+    rows = _rows(("Juan", "1", "true"), ("Admin", "9", "true"), ("Gone", "3", "true"))
+    server = [{"username": "juan", "steamid": "11", "role": 2},
+              {"username": "Admin", "steamid": "9", "role": 7},
+              {"username": "HandMade", "steamid": "5", "role": 2}]
+    remove, staff = whitelist.accounts_to_remove(rows, server)
+    assert remove == [("Juan", "11")]  # the server's SteamID wins; HandMade never came from a request
+    assert staff == ["Admin"]
+
+
+def test_mark_deleted_frees_approved_requests(tmp_path):
+    cog = object.__new__(whitelist.WhitelistCog)
+    cog._csv_path = tmp_path / "wl.csv"
+    cog._write_csv([
+        {"Username": "Juan", "isWhitelisted": "true", "discord_id": "1"},
+        {"Username": "Ana", "isWhitelisted": "true", "discord_id": "2"},
+        {"Username": "juan", "isWhitelisted": "false", "Notes": "Denied", "discord_id": "1"},
+    ])
+    assert cog.mark_deleted(["JUAN"], "Whitelist cleared by x") == 1
+    rows = cog._read_csv()
+    assert [r["isWhitelisted"] for r in rows] == ["false", "true", "false"]
+    assert rows[0]["Notes"] == "Whitelist cleared by x" and rows[2]["Notes"] == "Denied"
+    assert whitelist.whitelisted_requesters(rows) == ["2"]
