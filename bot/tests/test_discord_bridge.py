@@ -26,12 +26,13 @@ def _status() -> dict:
 def test_status_sample_parses_into_jeeves_world_keys():
     st = _status()
     world = st["world"]
-    for key in ("hour", "minutes", "day", "month", "year", "elapsedDays", "isNight", "temperature", "windSpeed",
+    for key in ("hour", "minutes", "day", "month", "year", "worldAgeDays", "elapsedDays", "isNight", "temperature", "windSpeed",
                 "rainIntensity", "fogIntensity", "snowIntensity", "cloudiness", "weather", "playerCount",
                 "players", "hoursForDay", "timestamp"):
         assert key in world, key
     assert world["playerCount"] == 2
     assert st["bridge"]["channel"] == "discord"
+    assert st["drops"]["on"] is False   # Jeeve's Drops off in the sample
 
 
 def test_players_and_lookup_lists():
@@ -119,3 +120,36 @@ def test_mode_pins_and_auto(monkeypatch):
         monkeypatch.setattr(lua_bridge.sftp_client, "get", lambda s=st: _Sftp(s))
         assert asyncio.run(lua_bridge.uses_blib2()) is want, st
     lua_bridge._blib2_seen = None
+
+def test_drops_commands_follow_the_bridge(monkeypatch):
+    """Jeeve's Drops' commands go to BLib2's bridge when it is in use (Jeeve's Integration gone), else jeeves_commands."""
+    sent = []
+
+    async def fake_discord(command, wait=0, **kw):
+        sent.append(("blib2", command, kw))
+        return {"sent": True, "result": None, "status": None}
+
+    async def fake_jeeves(command, **kw):
+        sent.append(("jeeves", command, kw))
+        return True
+
+    monkeypatch.setattr(lua_bridge, "discord_command", fake_discord)
+    monkeypatch.setattr(lua_bridge, "write_command", fake_jeeves)
+    for use, tag in ((True, "blib2"), (False, "jeeves")):
+        async def fake_uses(u=use):
+            return u
+        monkeypatch.setattr(lua_bridge, "uses_blib2", fake_uses)
+        sent.clear()
+        assert asyncio.run(lua_bridge.airdrop("Ann", "medical")) is True
+        assert asyncio.run(lua_bridge.airdrop()) is True
+        assert asyncio.run(lua_bridge.airdrop_status()) is True
+        assert asyncio.run(lua_bridge.supply_event()) is True
+        assert asyncio.run(lua_bridge.supply_event_status()) is True
+        assert [x[0] for x in sent] == [tag] * 5
+        assert [x[1] for x in sent] == ["airdrop", "airdrop", "airdropstatus", "supplyevent", "supplyeventstatus"]
+        if tag == "blib2":
+            assert sent[0][2] == {"player": "Ann", "crate": "medical"}
+            assert sent[1][2] == {"player": None, "crate": None}
+        else:
+            assert sent[0][2] == {"targetPlayer": "Ann", "crateType": "medical"}
+            assert sent[1][2] == {}

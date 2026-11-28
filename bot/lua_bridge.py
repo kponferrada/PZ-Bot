@@ -291,7 +291,14 @@ async def siege_schedule(day: int, by: str | None = None, by_id: str | None = No
     return await siege_command("siegeschedule", by=by, by_id=by_id, targetDay=day)
 
 
+# Jeeve's Drops: Jeeve's Integration used to call its handlers off jeeves_commands.txt. With BLib2's bridge in use,
+# BLib2 Admin calls them (verbs airdrop {player, crate}, airdropstatus, supplyevent, supplyeventstatus). Either way
+# Drops answers in its own jeeves_drops_status.txt / jeeves_supply_event_status.txt.
+
 async def airdrop(target_player: str | None = None, crate_type: str | None = None) -> bool:
+    if await uses_blib2():
+        return (await discord_command("airdrop", wait=0, player=target_player or None,
+                                      crate=crate_type or None))["sent"]
     kwargs = {}
     if target_player:
         kwargs["targetPlayer"] = target_player
@@ -300,16 +307,22 @@ async def airdrop(target_player: str | None = None, crate_type: str | None = Non
     return await write_command("airdrop", **kwargs)
 
 
+async def _drops_simple(command: str) -> bool:
+    if await uses_blib2():
+        return (await discord_command(command, wait=0))["sent"]
+    return await write_command(command)
+
+
 async def airdrop_status() -> bool:
-    return await write_command("airdropstatus")
+    return await _drops_simple("airdropstatus")
 
 
 async def supply_event() -> bool:
-    return await write_command("supplyevent")
+    return await _drops_simple("supplyevent")
 
 
 async def supply_event_status() -> bool:
-    return await write_command("supplyeventstatus")
+    return await _drops_simple("supplyeventstatus")
 
 
 # ---- Lua table parser (shared, deduplicated) ----------------------------------
