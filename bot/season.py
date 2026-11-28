@@ -10,9 +10,15 @@ the bot saved during the season into `archive/<time>-<old season>/`, then emptie
   - rank_links.json        every Discord-to-PZ link (RankSync.unlink_all, which also
                            takes the rank roles the links gave)
 
-With `whitelist_role:True` the whitelist role is also taken from everyone who has it.
-Server accounts, Aegis stats and the BT export live on the game server and are
-not touched (a server wipe resets those). Bot settings (feature toggles, restart
+It also takes back what the bot gave during the season:
+  - the server whitelist accounts of approved requests (`removeuser` +
+    `removeSteamID` over RCON, as Delete Account does). Staff accounts (access
+    level above player on the server) stay. With the server offline nothing is
+    removed and the reply lists the accounts; the archived CSV keeps them.
+  - the whitelist role (WHITELIST_ROLE_ID) from everyone who has it
+  - the rank roles from everyone who has one (RANK_LADDER_ROLES)
+Characters, Aegis stats and the BT export live on the game server and are not
+touched (a server wipe resets those). Bot settings (feature toggles, restart
 and mod-update state, the 24-hour player graph) are not season data and stay.
 
 `season_state.json` records the current season and the archived ones. After a
@@ -173,10 +179,10 @@ class SeasonCog(commands.Cog):
         taken = 0
         for member in list(role.members):
             result, _line = await roles.set_member_role(guild, member.id, role_id, False, "Season reset")
-            taken += result == "done"
+            taken += result == roles.TAKEN
         return f"Whitelist role taken from **{taken}** member(s)."
 
-    async def reset(self, label: str, by: str, guild=None, take_role: bool = False) -> tuple[str, dict, list]:
+    async def reset(self, label: str, by: str, guild=None) -> tuple[str, dict, list]:
         """Archive and empty the season's data. -> (archive name, rows archived, notes)."""
         import whitelist  # for its CSV columns
         now = datetime.datetime.now(death_store._TZ)
@@ -189,6 +195,7 @@ class SeasonCog(commands.Cog):
         if lock is not None:
             await lock.acquire()  # no whitelist request is saved mid-reset
         try:
+            rows = wl._read_csv() if wl is not None else []
             counts = archive_files(dest, death_store._STORE_PATH, player_tracker.DB_PATH,
                                    self._whitelist_csv())
             reset_files(death_store._STORE_PATH, player_tracker.DB_PATH, self._whitelist_csv(),
@@ -206,8 +213,15 @@ class SeasonCog(commands.Cog):
         tracker = self.bot.get_cog("PlayerTrackerCog")
         if tracker is not None:
             tracker._seeded = True  # don't re-seed last season's players this run
-        if take_role:
-            notes.append(await self._take_whitelist_role(guild))
+        if wl is not None:
+            removed, lines = await wl.remove_approved_accounts(rows)
+            counts["server accounts removed"] = len(removed)
+            notes += lines
+        else:
+            notes.append("Server accounts: the whitelist is not loaded, none removed.")
+        notes.append(await self._take_whitelist_role(guild))
+        if rank is not None:
+            notes.append(await rank.take_all_rank_roles(guild))
 
         (dest / "season.json").write_text(json.dumps({
             "season": previous.get("season") or "", "started": previous.get("started") or "",
@@ -218,13 +232,11 @@ class SeasonCog(commands.Cog):
         return name, counts, notes
 
     @app_commands.command(name="seasonreset",
-                          description="New season: archive and clear the bot's season data (deaths, players, whitelist, links).")
+                          description="New season: archive and clear the bot's data, remove whitelist accounts and roles given.")
     @app_commands.describe(season="Name of the new season (for example Season 4)",
-                           confirm="Type RESET SEASON to confirm",
-                           whitelist_role="Also take the whitelist role from everyone (default: no)")
+                           confirm="Type RESET SEASON to confirm")
     @admin_only()
-    async def cmd_seasonreset(self, interaction: discord.Interaction, season: str, confirm: str,
-                              whitelist_role: bool = False):
+    async def cmd_seasonreset(self, interaction: discord.Interaction, season: str, confirm: str):
         await interaction.response.defer(ephemeral=True)
         label = " ".join(season.split())[:60]
         if " ".join(confirm.split()).upper() != CONFIRM or not label:
@@ -233,8 +245,7 @@ class SeasonCog(commands.Cog):
                 f"`{CONFIRM}` in `confirm`.", ephemeral=True)
             return
         try:
-            name, counts, notes = await self.reset(label, str(interaction.user), interaction.guild,
-                                                   whitelist_role)
+            name, counts, notes = await self.reset(label, str(interaction.user), interaction.guild)
         except (OSError, sqlite3.Error) as e:
             await interaction.followup.send(
                 f"❌ Archiving failed, nothing was reset: `{e}`", ephemeral=True)
@@ -243,7 +254,7 @@ class SeasonCog(commands.Cog):
         rows = "\n".join(f"• `{f}`: {n}" for f, n in counts.items()) or "• (no data yet)"
         desc = (f"**{label}** has started. Archived to `archive/{name}` in the bot folder:\n{rows}\n\n"
                 "Death registry numbers start at 1 again, every player's first join is new, "
-                "and whitelist requests and links start empty.")
+                "whitelist requests and links start empty, and everyone applies for the whitelist again.")
         if notes:
             desc += "\n\n" + "\n".join(notes)
         await interaction.followup.send(embed=discord.Embed(

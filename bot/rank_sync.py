@@ -217,6 +217,9 @@ class RankSync(commands.Cog):
             content = "\n".join(lines)
             sftp = sftp_client.get()
             await sftp.write_text(path, content)
+            # BLib2 Admin's Discord bridge reads its own file (name colours as r,g,b)
+            await lua_bridge.write_discord_ranks({
+                u: (r, ranks.RANKS[r].rgb) for u, r in self._ranks.items() if r in ranks.RANKS and r > 0})
             self._ranks_file_written = True
             return True
         except Exception as e:
@@ -362,6 +365,31 @@ class RankSync(commands.Cog):
             print(f"[RankSync] Ladder: role update failed for {member}: {e}")
             return
         print(f"[RankSync] Ladder role: {member} -> {want.name if want else 'none'}")
+
+    async def take_all_rank_roles(self, guild: Optional[discord.Guild]) -> str:
+        """Season reset: take every rank role from everyone who has one, linked
+        or not (the bot gave them). -> a line for the admin. Only in ladder
+        mode with RANK_LADDER_ROLES: with RANK_SOURCE=roles the admins give
+        the rank roles, so they stay."""
+        if not self._ladder_roles:
+            return "Rank roles: the bot doesn't give them here (RANK_LADDER_ROLES off), nothing taken."
+        if guild is None:
+            return "⚠️ Rank roles: not in a server, nothing taken."
+        rank_roles = set(self._rank_roles(guild).values())
+        members = {m.id: m for role in rank_roles for m in role.members}
+        taken = failed = 0
+        for member in members.values():
+            remove = [r for r in member.roles if r in rank_roles]
+            try:
+                await member.remove_roles(*remove, reason="Season reset")
+                taken += 1
+            except discord.Forbidden:
+                return (f"⚠️ Rank roles taken from **{taken}** member(s), then stopped: the bot needs "
+                        "**Manage Roles** and its role must be above the rank roles.")
+            except discord.HTTPException as e:
+                failed += 1
+                print(f"[RankSync] Season reset: rank roles not taken from {member}: {e}")
+        return f"Rank roles taken from **{taken}** member(s)" + (f", **{failed}** failed." if failed else ".")
 
     async def _sync_all_roles(self) -> None:
         guild = self.bot.get_guild(self.bot.config.GUILD_ID)
