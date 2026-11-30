@@ -125,7 +125,8 @@ def test_drops_commands_follow_the_bridge(monkeypatch):
     """Jeeve's Drops' commands go to BLib2's bridge when it is in use (Jeeve's Integration gone), else jeeves_commands."""
     sent = []
 
-    async def fake_discord(command, wait=0, **kw):
+    async def fake_discord(command, by=None, by_id=None, wait=None, **kw):
+        assert wait is None, "Drops commands wait for BLib2's answer (2026-12-01)"
         sent.append(("blib2", command, kw))
         return {"sent": True, "result": None, "status": None}
 
@@ -140,11 +141,10 @@ def test_drops_commands_follow_the_bridge(monkeypatch):
             return u
         monkeypatch.setattr(lua_bridge, "uses_blib2", fake_uses)
         sent.clear()
-        assert asyncio.run(lua_bridge.airdrop("Ann", "medical")) is True
-        assert asyncio.run(lua_bridge.airdrop()) is True
-        assert asyncio.run(lua_bridge.airdrop_status()) is True
-        assert asyncio.run(lua_bridge.supply_event()) is True
-        assert asyncio.run(lua_bridge.supply_event_status()) is True
+        for out in (asyncio.run(lua_bridge.airdrop("Ann", "medical")), asyncio.run(lua_bridge.airdrop()),
+                    asyncio.run(lua_bridge.airdrop_status()), asyncio.run(lua_bridge.supply_event()),
+                    asyncio.run(lua_bridge.supply_event_status())):
+            assert out["sent"] is True and out["bridge"] == tag
         assert [x[0] for x in sent] == [tag] * 5
         assert [x[1] for x in sent] == ["airdrop", "airdrop", "airdropstatus", "supplyevent", "supplyeventstatus"]
         if tag == "blib2":

@@ -292,37 +292,42 @@ async def siege_schedule(day: int, by: str | None = None, by_id: str | None = No
 
 
 # Jeeve's Drops: Jeeve's Integration used to call its handlers off jeeves_commands.txt. With BLib2's bridge in use,
-# BLib2 Admin calls them (verbs airdrop {player, crate}, airdropstatus, supplyevent, supplyeventstatus). Either way
-# Drops answers in its own jeeves_drops_status.txt / jeeves_supply_event_status.txt.
+# BLib2 Admin calls them (verbs airdrop {player, crate}, airdropstatus, supplyevent, supplyeventstatus) and answers
+# in bridge.results with what Drops said (2026-12-01: its refusal reason, its status numbers; codes unavailable /
+# missing_function / error / busy / no_answer / Drops' own reasons). The bot waits for that answer. Either way Drops
+# also writes its own jeeves_drops_status.txt / jeeves_supply_event_status.txt, which the cog still reads.
+# Each returns {"sent": bool, "result": dict | None, "bridge": "blib2" | "jeeves"}; Jeeve's Integration never answers.
 
-async def airdrop(target_player: str | None = None, crate_type: str | None = None) -> bool:
+async def _drops(command: str, jeeves_kwargs: dict, by: str | None, by_id: str | None, **kwargs) -> dict:
     if await uses_blib2():
-        return (await discord_command("airdrop", wait=0, player=target_player or None,
-                                      crate=crate_type or None))["sent"]
-    kwargs = {}
+        out = await discord_command(command, by=by, by_id=by_id, **kwargs)
+        return {"sent": out["sent"], "result": out["result"], "bridge": "blib2"}
+    sent = await write_command(command, **jeeves_kwargs)
+    print(f"[LuaBridge] jeeves command {'sent' if sent else 'not sent'} command={command} by={log_value(by or 'bot')}"
+          " (Jeeve's Integration sends no answer)")
+    return {"sent": sent, "result": None, "bridge": "jeeves"}
+
+
+async def airdrop(target_player: str | None = None, crate_type: str | None = None,
+                  by: str | None = None, by_id: str | None = None) -> dict:
+    jeeves = {}
     if target_player:
-        kwargs["targetPlayer"] = target_player
+        jeeves["targetPlayer"] = target_player
     if crate_type:
-        kwargs["crateType"] = crate_type
-    return await write_command("airdrop", **kwargs)
+        jeeves["crateType"] = crate_type
+    return await _drops("airdrop", jeeves, by, by_id, player=target_player or None, crate=crate_type or None)
 
 
-async def _drops_simple(command: str) -> bool:
-    if await uses_blib2():
-        return (await discord_command(command, wait=0))["sent"]
-    return await write_command(command)
+async def airdrop_status(by: str | None = None, by_id: str | None = None) -> dict:
+    return await _drops("airdropstatus", {}, by, by_id)
 
 
-async def airdrop_status() -> bool:
-    return await _drops_simple("airdropstatus")
+async def supply_event(by: str | None = None, by_id: str | None = None) -> dict:
+    return await _drops("supplyevent", {}, by, by_id)
 
 
-async def supply_event() -> bool:
-    return await _drops_simple("supplyevent")
-
-
-async def supply_event_status() -> bool:
-    return await _drops_simple("supplyeventstatus")
+async def supply_event_status(by: str | None = None, by_id: str | None = None) -> dict:
+    return await _drops("supplyeventstatus", {}, by, by_id)
 
 
 # ---- Lua table parser (shared, deduplicated) ----------------------------------
@@ -666,25 +671,53 @@ async def write_discord_command(command: str, by: str | None = None, by_id: str 
     return (cmd_id, sent) if ok else None
 
 
+def log_value(v, n: int = 120) -> str:
+    """One clipped line for the bot's log (text from Discord users and the game is untrusted)."""
+    s = "".join(" " if (ord(c) < 32 or ord(c) == 127) else c for c in str(v))
+    return s if len(s) <= n else s[:n - 3] + "..."
+
+
+def _args_text(kwargs: dict) -> str:
+    parts = [f"{k}={log_value(v, 60)}" for k, v in sorted(kwargs.items()) if v is not None]
+    return log_value(", ".join(parts), 240)
+
+
 async def discord_command(command: str, by: str | None = None, by_id: str | None = None,
-                          wait: float = DISCORD_RESULT_WAIT, **kwargs) -> dict:
+                          wait: float | None = None, **kwargs) -> dict:
     """Send a command to BLib2's Discord bridge and (wait > 0) wait for its answer.
 
     Returns {"sent": bool, "result": dict | None, "status": dict | None}.
     `result` None: no answer in time (server down or busy, or blib2-admin off).
+    Logged (2026-12-01): "discord command sent" (id, timestamp, who, arguments), then "reply" (ok, code, message,
+    seconds) or "no reply" after the wait; the id and timestamp match BLib2's "discord command received / done" lines.
     """
+    if wait is None:
+        wait = DISCORD_RESULT_WAIT
+    who = f"by={log_value(by or 'bot', 64)} byId={log_value(by_id or '-', 32)}"
     written = await write_discord_command(command, by=by, by_id=by_id, **kwargs)
     if not written:
+        print(f"[LuaBridge] discord command not sent command={log_value(command, 32)} {who}: "
+              f"the command file could not be written (SFTP)")
         return {"sent": False, "result": None, "status": None}
+    cmd_id, sent = written
+    print(f"[LuaBridge] discord command sent id={cmd_id} timestamp={sent} command={log_value(command, 32)} {who} "
+          f"args={_args_text(kwargs)}" + ("" if wait > 0 else " (not waiting for the answer)"))
     if wait <= 0:
         return {"sent": True, "result": None, "status": None}
-    cmd_id, sent = written
-    deadline = time.monotonic() + wait
+    start = time.monotonic()
+    deadline = start + wait
     while True:
         status = await read_discord_status()
         result = find_siege_result(status, cmd_id, sent)
-        if result is not None or time.monotonic() >= deadline:
+        if result is not None:
+            print(f"[LuaBridge] discord command reply id={cmd_id} command={log_value(command, 32)} "
+                  f"ok={bool(result.get('ok'))} code={log_value(result.get('code', ''), 32)} "
+                  f"message={log_value(result.get('message', ''), 200)} after={time.monotonic() - start:.1f}s")
             return {"sent": True, "result": result, "status": status}
+        if time.monotonic() >= deadline:
+            print(f"[LuaBridge] discord command no reply id={cmd_id} command={log_value(command, 32)} "
+                  f"after {wait:g}s: server down or restarting, or BLib2 Admin's bridge off")
+            return {"sent": True, "result": None, "status": status}
         await asyncio.sleep(1.5)
 
 
