@@ -27,6 +27,7 @@ import time
 import asyncio
 from pathlib import PurePosixPath
 
+import game_files
 import sftp_client
 
 # ---- module-level state -------------------------------------------------------
@@ -72,6 +73,7 @@ def init(bot) -> str:
         print("[LuaBridge] WARNING: SFTP_LUA_DIR not set, using remote 'Lua' (relative)")
     # Normalize to a POSIX remote path (forward slashes) regardless of the bot host OS.
     _lua_dir = str(PurePosixPath(_lua_dir))
+    game_files.init(bot.config)      # 42.23: the files move to mod_storage/<owner>/ (game_files.py)
     print(f"[LuaBridge] Initialized — remote Lua dir: {_lua_dir}, game bridge: {_mode}")
     return _lua_dir
 
@@ -81,6 +83,8 @@ def get_lua_dir() -> str | None:
 
 
 def _path(name: str) -> str:
+    """The old Lua/ path. Use game_files.read_path / write_path: from 42.23 on the files live in
+    mod_storage/<owner mod>/."""
     return f"{_lua_dir}/{name}"
 
 
@@ -166,7 +170,7 @@ async def write_command(command: str, **kwargs) -> bool:
     global _command_id
     _command_id += 1
     content = _build_lua_table(command, _command_id, **kwargs)
-    return await _write_file(_path(COMMAND_FILE), _write_lock, content,
+    return await _write_file(await game_files.write_path(COMMAND_FILE), _write_lock, content,
                              f"command '{command}' (id={_command_id})")
 
 
@@ -177,7 +181,7 @@ async def write_chat(author: str, message: str) -> bool:
     global _chat_id
     _chat_id += 1
     content = _build_lua_table("chat", _chat_id, author=author, message=message)
-    return await _write_file(_path(CHAT_FILE), _chat_lock, content,
+    return await _write_file(await game_files.write_path(CHAT_FILE), _chat_lock, content,
                              f"chat relay '[{author}] {message}' (id={_chat_id})")
 
 
@@ -252,7 +256,7 @@ async def write_siege_command(command: str, by: str | None = None, by_id: str | 
     cmd_id, sent = _siege_command_id, int(time.time())
     content = _build_lua_table(command, cmd_id, timestamp=sent, protocol=SIEGE_PROTOCOL,
                                by=(by or None) and by[:64], byId=by_id, **kwargs)
-    ok = await _write_file(_path(SIEGE_COMMAND_FILE), _siege_write_lock, content,
+    ok = await _write_file(await game_files.write_path(SIEGE_COMMAND_FILE), _siege_write_lock, content,
                            f"siege command '{command}' (id={cmd_id})")
     return (cmd_id, sent) if ok else None
 
@@ -520,7 +524,7 @@ async def _read_status_text(filename: str) -> str | None:
     if _lua_dir is None:
         return None
     try:
-        text = (await sftp_client.get().read_text(_path(filename))).strip()
+        text = (await sftp_client.get().read_text(await game_files.read_path(filename))).strip()
     except sftp_client.SftpError as exc:
         if not exc.not_found:
             print(f"[LuaBridge] Failed to read {filename}: {exc}")
@@ -571,9 +575,7 @@ async def read_world_status_with_age() -> tuple[dict | None, float | None]:
     """
     if _lua_dir is None:
         return None, None
-    sftp = sftp_client.get()
-    path = _path(DISCORD_STATUS_FILE if await uses_blib2() else WORLD_STATUS_FILE)
-    st = await sftp.stat(path)
+    path, st = await game_files.resolve_read(DISCORD_STATUS_FILE if await uses_blib2() else WORLD_STATUS_FILE)
     if st is None:
         return None, None
     return await read_world_status(), _mtime_age(path, st[1])
@@ -642,8 +644,7 @@ async def uses_blib2() -> bool:
         return _blib2_seen[1]
     answer = False
     try:
-        path = _path(DISCORD_STATUS_FILE)
-        st = await sftp_client.get().stat(path)
+        path, st = await game_files.resolve_read(DISCORD_STATUS_FILE)
         answer = st is not None and st[0] > 0 and _mtime_age(path, st[1]) <= DISCORD_FRESH_SECONDS
     except Exception as exc:
         print(f"[LuaBridge] BLib2 bridge check failed: {exc}")
@@ -666,7 +667,7 @@ async def write_discord_command(command: str, by: str | None = None, by_id: str 
     cmd_id, sent = _discord_command_id, int(time.time())
     content = _build_lua_table(command, cmd_id, timestamp=sent, protocol=SIEGE_PROTOCOL,
                                by=(by or None) and by[:64], byId=by_id, **kwargs)
-    ok = await _write_file(_path(DISCORD_COMMAND_FILE), _discord_lock, content,
+    ok = await _write_file(await game_files.write_path(DISCORD_COMMAND_FILE), _discord_lock, content,
                            f"discord command '{command}' (id={cmd_id})")
     return (cmd_id, sent) if ok else None
 
@@ -729,7 +730,7 @@ async def write_discord_chat(author: str, message: str) -> bool:
     _discord_chat_id += 1
     content = _build_lua_table("chat", _discord_chat_id, protocol=SIEGE_PROTOCOL,
                                author=(author or "Discord")[:64], message=message[:300])
-    return await _write_file(_path(DISCORD_CHAT_FILE), _discord_chat_lock, content,
+    return await _write_file(await game_files.write_path(DISCORD_CHAT_FILE), _discord_chat_lock, content,
                              f"discord chat (id={_discord_chat_id})")
 
 
@@ -750,7 +751,7 @@ async def write_discord_ranks(entries: dict) -> bool:
     if _lua_dir is None:
         return False
     try:
-        await sftp_client.get().write_text(_path(DISCORD_RANKS_FILE), ranks_file_text(entries))
+        await sftp_client.get().write_text(await game_files.write_path(DISCORD_RANKS_FILE), ranks_file_text(entries))
         return True
     except Exception as exc:
         print(f"[LuaBridge] Failed to write {DISCORD_RANKS_FILE}: {exc}")

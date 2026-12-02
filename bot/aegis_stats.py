@@ -20,6 +20,7 @@ from __future__ import annotations
 import time
 from typing import Optional
 
+import game_files
 import sftp_client
 
 # Field order of the stat columns that follow "S|user|" in each line.
@@ -40,6 +41,20 @@ def default_path(bot) -> str:
 
 def _path(bot) -> str:
     return (getattr(bot.config, "AEGIS_STATS_PATH", "") or "").strip() or default_path(bot)
+
+
+STATS_FILE = "Aegis/Player/stats.txt"
+
+
+async def resolve_path(bot) -> str:
+    """AEGIS_STATS_PATH, else where AP keeps the ledger (42.23: mod_storage/ap/, else Lua/)."""
+    override = (getattr(bot.config, "AEGIS_STATS_PATH", "") or "").strip()
+    if override or not default_path(bot):
+        return override or ""
+    try:
+        return await game_files.read_path_or(STATS_FILE, default_path(bot))
+    except Exception:
+        return default_path(bot)
 
 
 def _num(s: str) -> float:
@@ -74,7 +89,7 @@ async def _refresh(bot, force: bool = False) -> dict:
     now = time.time()
     if not force and _cache["data"] is not None and now - _cache["at"] < _CACHE_TTL:
         return _cache["data"]
-    path = _path(bot)
+    path = await resolve_path(bot)
     if not path:
         return _cache["data"] or {}
     try:

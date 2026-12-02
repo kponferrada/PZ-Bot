@@ -21,6 +21,7 @@ from discord.ext import commands, tasks
 
 import aegis_stats
 import death_store
+import game_files
 import sftp_client
 from death_card import format_location, render_death_card
 
@@ -241,8 +242,8 @@ class DeathLogCog(commands.Cog):
             return
         try:
             sftp = sftp_client.get()
-            path = self._log_path()
-            st = await sftp.stat(path)
+            # 42.23: mod_storage/<owner>/ once the mod wrote there, else the old Lua/ file
+            path, st = await game_files.resolve_read(_DEATH_LOG_NAME)
             if st is None:
                 # Mod not installed / file not written yet — fall back to _user.txt.
                 self.bot.state.death_log_active = False
@@ -261,6 +262,13 @@ class DeathLogCog(commands.Cog):
                 # isn't dropped; on startup with an already-populated log, skip
                 # historical entries instead.
                 self._pos = 0 if self._saw_absent else size
+                self._file = path
+                self._buffer = ""
+            elif path != self._file:
+                # The mod's first write on 42.23 starts a new file in mod_storage that hides
+                # the old one: everything in it is new.
+                print(f"[{type(self).__name__}] now reading {path}")
+                self._pos = 0
                 self._file = path
                 self._buffer = ""
             elif size < self._pos:

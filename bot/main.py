@@ -148,6 +148,11 @@ class Config:
         # Which game mod the Lua file bridge talks to: auto (BLib2 Admin's Discord bridge while its
         # status file is fresh, else Jeeve's Integration), blib2, or jeeves.
         self.GAME_BRIDGE = (_env("GAME_BRIDGE") or "auto").lower()
+        # PZ 42.23 keeps each mod's files in mod_storage/<mod id>/ instead of Lua/ (game_files.py):
+        # auto | lua | mod_storage; the folder; owner id overrides ("blib2=blib2-wip,...").
+        self.GAME_STORAGE = (_env("GAME_STORAGE") or "auto").lower()
+        self.SFTP_MOD_STORAGE_DIR = _env("SFTP_MOD_STORAGE_DIR") or _join(self.SFTP_ZOMBOID_ROOT, "mod_storage")
+        self.MOD_STORAGE_IDS = _env("MOD_STORAGE_IDS", "")
         self.SFTP_LOGS_DIR = _env("SFTP_LOGS_DIR") or _join(self.SFTP_ZOMBOID_ROOT, "Logs")
         self.SFTP_SERVER_INI = _env("SFTP_SERVER_INI")
         self.SFTP_SERVER_DB = _env("SFTP_SERVER_DB") or _join(self.SFTP_ZOMBOID_ROOT, "db/pzserver.db")
