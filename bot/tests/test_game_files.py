@@ -233,3 +233,14 @@ def test_stats_readers_find_the_42_23_files(monkeypatch):
     setup(monkeypatch, FakeSftp())
     bot.config.AEGIS_STATS_PATH = ""
     assert run(aegis_stats.resolve_path(bot)) == LUA + "/Aegis/Player/stats.txt"
+
+
+def test_noclip_uses_noclipplayer_on_42_23(monkeypatch):
+    """42.23: `noclip` only toggles the caller; another player needs `noclipplayer`."""
+    import game_admin
+    setup(monkeypatch, FakeSftp(dirs={MS}))
+    assert run(game_admin.noclip_command()) == "noclipplayer"
+    setup(monkeypatch, FakeSftp())
+    assert run(game_admin.noclip_command()) == "noclip"
+    setup(monkeypatch, FakeSftp(dirs={MS}), GAME_STORAGE="lua")
+    assert run(game_admin.noclip_command()) == "noclip"
