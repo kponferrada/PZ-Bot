@@ -27,6 +27,7 @@ import time
 import asyncio
 from pathlib import PurePosixPath
 
+import game_files
 import sftp_client
 
 # ---- module-level state -------------------------------------------------------
@@ -72,6 +73,7 @@ def init(bot) -> str:
         print("[LuaBridge] WARNING: SFTP_LUA_DIR not set, using remote 'Lua' (relative)")
     # Normalize to a POSIX remote path (forward slashes) regardless of the bot host OS.
     _lua_dir = str(PurePosixPath(_lua_dir))
+    game_files.init(bot.config)      # 42.23: the files move to mod_storage/<owner>/ (game_files.py)
     print(f"[LuaBridge] Initialized — remote Lua dir: {_lua_dir}, game bridge: {_mode}")
     return _lua_dir
 
@@ -81,6 +83,8 @@ def get_lua_dir() -> str | None:
 
 
 def _path(name: str) -> str:
+    """The old Lua/ path. Use game_files.read_path / write_path: from 42.23 on the files live in
+    mod_storage/<owner mod>/."""
     return f"{_lua_dir}/{name}"
 
 
@@ -166,7 +170,7 @@ async def write_command(command: str, **kwargs) -> bool:
     global _command_id
     _command_id += 1
     content = _build_lua_table(command, _command_id, **kwargs)
-    return await _write_file(_path(COMMAND_FILE), _write_lock, content,
+    return await _write_file(await game_files.write_path(COMMAND_FILE), _write_lock, content,
                              f"command '{command}' (id={_command_id})")
 
 
@@ -177,7 +181,7 @@ async def write_chat(author: str, message: str) -> bool:
     global _chat_id
     _chat_id += 1
     content = _build_lua_table("chat", _chat_id, author=author, message=message)
-    return await _write_file(_path(CHAT_FILE), _chat_lock, content,
+    return await _write_file(await game_files.write_path(CHAT_FILE), _chat_lock, content,
                              f"chat relay '[{author}] {message}' (id={_chat_id})")
 
 
@@ -252,7 +256,7 @@ async def write_siege_command(command: str, by: str | None = None, by_id: str | 
     cmd_id, sent = _siege_command_id, int(time.time())
     content = _build_lua_table(command, cmd_id, timestamp=sent, protocol=SIEGE_PROTOCOL,
                                by=(by or None) and by[:64], byId=by_id, **kwargs)
-    ok = await _write_file(_path(SIEGE_COMMAND_FILE), _siege_write_lock, content,
+    ok = await _write_file(await game_files.write_path(SIEGE_COMMAND_FILE), _siege_write_lock, content,
                            f"siege command '{command}' (id={cmd_id})")
     return (cmd_id, sent) if ok else None
 
@@ -291,25 +295,43 @@ async def siege_schedule(day: int, by: str | None = None, by_id: str | None = No
     return await siege_command("siegeschedule", by=by, by_id=by_id, targetDay=day)
 
 
-async def airdrop(target_player: str | None = None, crate_type: str | None = None) -> bool:
-    kwargs = {}
+# Jeeve's Drops: Jeeve's Integration used to call its handlers off jeeves_commands.txt. With BLib2's bridge in use,
+# BLib2 Admin calls them (verbs airdrop {player, crate}, airdropstatus, supplyevent, supplyeventstatus) and answers
+# in bridge.results with what Drops said (2026-12-01: its refusal reason, its status numbers; codes unavailable /
+# missing_function / error / busy / no_answer / Drops' own reasons). The bot waits for that answer. Either way Drops
+# also writes its own jeeves_drops_status.txt / jeeves_supply_event_status.txt, which the cog still reads.
+# Each returns {"sent": bool, "result": dict | None, "bridge": "blib2" | "jeeves"}; Jeeve's Integration never answers.
+
+async def _drops(command: str, jeeves_kwargs: dict, by: str | None, by_id: str | None, **kwargs) -> dict:
+    if await uses_blib2():
+        out = await discord_command(command, by=by, by_id=by_id, **kwargs)
+        return {"sent": out["sent"], "result": out["result"], "bridge": "blib2"}
+    sent = await write_command(command, **jeeves_kwargs)
+    print(f"[LuaBridge] jeeves command {'sent' if sent else 'not sent'} command={command} by={log_value(by or 'bot')}"
+          " (Jeeve's Integration sends no answer)")
+    return {"sent": sent, "result": None, "bridge": "jeeves"}
+
+
+async def airdrop(target_player: str | None = None, crate_type: str | None = None,
+                  by: str | None = None, by_id: str | None = None) -> dict:
+    jeeves = {}
     if target_player:
-        kwargs["targetPlayer"] = target_player
+        jeeves["targetPlayer"] = target_player
     if crate_type:
-        kwargs["crateType"] = crate_type
-    return await write_command("airdrop", **kwargs)
+        jeeves["crateType"] = crate_type
+    return await _drops("airdrop", jeeves, by, by_id, player=target_player or None, crate=crate_type or None)
 
 
-async def airdrop_status() -> bool:
-    return await write_command("airdropstatus")
+async def airdrop_status(by: str | None = None, by_id: str | None = None) -> dict:
+    return await _drops("airdropstatus", {}, by, by_id)
 
 
-async def supply_event() -> bool:
-    return await write_command("supplyevent")
+async def supply_event(by: str | None = None, by_id: str | None = None) -> dict:
+    return await _drops("supplyevent", {}, by, by_id)
 
 
-async def supply_event_status() -> bool:
-    return await write_command("supplyeventstatus")
+async def supply_event_status(by: str | None = None, by_id: str | None = None) -> dict:
+    return await _drops("supplyeventstatus", {}, by, by_id)
 
 
 # ---- Lua table parser (shared, deduplicated) ----------------------------------
@@ -502,7 +524,7 @@ async def _read_status_text(filename: str) -> str | None:
     if _lua_dir is None:
         return None
     try:
-        text = (await sftp_client.get().read_text(_path(filename))).strip()
+        text = (await sftp_client.get().read_text(await game_files.read_path(filename))).strip()
     except sftp_client.SftpError as exc:
         if not exc.not_found:
             print(f"[LuaBridge] Failed to read {filename}: {exc}")
@@ -553,9 +575,7 @@ async def read_world_status_with_age() -> tuple[dict | None, float | None]:
     """
     if _lua_dir is None:
         return None, None
-    sftp = sftp_client.get()
-    path = _path(DISCORD_STATUS_FILE if await uses_blib2() else WORLD_STATUS_FILE)
-    st = await sftp.stat(path)
+    path, st = await game_files.resolve_read(DISCORD_STATUS_FILE if await uses_blib2() else WORLD_STATUS_FILE)
     if st is None:
         return None, None
     return await read_world_status(), _mtime_age(path, st[1])
@@ -624,8 +644,7 @@ async def uses_blib2() -> bool:
         return _blib2_seen[1]
     answer = False
     try:
-        path = _path(DISCORD_STATUS_FILE)
-        st = await sftp_client.get().stat(path)
+        path, st = await game_files.resolve_read(DISCORD_STATUS_FILE)
         answer = st is not None and st[0] > 0 and _mtime_age(path, st[1]) <= DISCORD_FRESH_SECONDS
     except Exception as exc:
         print(f"[LuaBridge] BLib2 bridge check failed: {exc}")
@@ -648,30 +667,58 @@ async def write_discord_command(command: str, by: str | None = None, by_id: str 
     cmd_id, sent = _discord_command_id, int(time.time())
     content = _build_lua_table(command, cmd_id, timestamp=sent, protocol=SIEGE_PROTOCOL,
                                by=(by or None) and by[:64], byId=by_id, **kwargs)
-    ok = await _write_file(_path(DISCORD_COMMAND_FILE), _discord_lock, content,
+    ok = await _write_file(await game_files.write_path(DISCORD_COMMAND_FILE), _discord_lock, content,
                            f"discord command '{command}' (id={cmd_id})")
     return (cmd_id, sent) if ok else None
 
 
+def log_value(v, n: int = 120) -> str:
+    """One clipped line for the bot's log (text from Discord users and the game is untrusted)."""
+    s = "".join(" " if (ord(c) < 32 or ord(c) == 127) else c for c in str(v))
+    return s if len(s) <= n else s[:n - 3] + "..."
+
+
+def _args_text(kwargs: dict) -> str:
+    parts = [f"{k}={log_value(v, 60)}" for k, v in sorted(kwargs.items()) if v is not None]
+    return log_value(", ".join(parts), 240)
+
+
 async def discord_command(command: str, by: str | None = None, by_id: str | None = None,
-                          wait: float = DISCORD_RESULT_WAIT, **kwargs) -> dict:
+                          wait: float | None = None, **kwargs) -> dict:
     """Send a command to BLib2's Discord bridge and (wait > 0) wait for its answer.
 
     Returns {"sent": bool, "result": dict | None, "status": dict | None}.
     `result` None: no answer in time (server down or busy, or blib2-admin off).
+    Logged (2026-12-01): "discord command sent" (id, timestamp, who, arguments), then "reply" (ok, code, message,
+    seconds) or "no reply" after the wait; the id and timestamp match BLib2's "discord command received / done" lines.
     """
+    if wait is None:
+        wait = DISCORD_RESULT_WAIT
+    who = f"by={log_value(by or 'bot', 64)} byId={log_value(by_id or '-', 32)}"
     written = await write_discord_command(command, by=by, by_id=by_id, **kwargs)
     if not written:
+        print(f"[LuaBridge] discord command not sent command={log_value(command, 32)} {who}: "
+              f"the command file could not be written (SFTP)")
         return {"sent": False, "result": None, "status": None}
+    cmd_id, sent = written
+    print(f"[LuaBridge] discord command sent id={cmd_id} timestamp={sent} command={log_value(command, 32)} {who} "
+          f"args={_args_text(kwargs)}" + ("" if wait > 0 else " (not waiting for the answer)"))
     if wait <= 0:
         return {"sent": True, "result": None, "status": None}
-    cmd_id, sent = written
-    deadline = time.monotonic() + wait
+    start = time.monotonic()
+    deadline = start + wait
     while True:
         status = await read_discord_status()
         result = find_siege_result(status, cmd_id, sent)
-        if result is not None or time.monotonic() >= deadline:
+        if result is not None:
+            print(f"[LuaBridge] discord command reply id={cmd_id} command={log_value(command, 32)} "
+                  f"ok={bool(result.get('ok'))} code={log_value(result.get('code', ''), 32)} "
+                  f"message={log_value(result.get('message', ''), 200)} after={time.monotonic() - start:.1f}s")
             return {"sent": True, "result": result, "status": status}
+        if time.monotonic() >= deadline:
+            print(f"[LuaBridge] discord command no reply id={cmd_id} command={log_value(command, 32)} "
+                  f"after {wait:g}s: server down or restarting, or BLib2 Admin's bridge off")
+            return {"sent": True, "result": None, "status": status}
         await asyncio.sleep(1.5)
 
 
@@ -683,7 +730,7 @@ async def write_discord_chat(author: str, message: str) -> bool:
     _discord_chat_id += 1
     content = _build_lua_table("chat", _discord_chat_id, protocol=SIEGE_PROTOCOL,
                                author=(author or "Discord")[:64], message=message[:300])
-    return await _write_file(_path(DISCORD_CHAT_FILE), _discord_chat_lock, content,
+    return await _write_file(await game_files.write_path(DISCORD_CHAT_FILE), _discord_chat_lock, content,
                              f"discord chat (id={_discord_chat_id})")
 
 
@@ -704,7 +751,7 @@ async def write_discord_ranks(entries: dict) -> bool:
     if _lua_dir is None:
         return False
     try:
-        await sftp_client.get().write_text(_path(DISCORD_RANKS_FILE), ranks_file_text(entries))
+        await sftp_client.get().write_text(await game_files.write_path(DISCORD_RANKS_FILE), ranks_file_text(entries))
         return True
     except Exception as exc:
         print(f"[LuaBridge] Failed to write {DISCORD_RANKS_FILE}: {exc}")

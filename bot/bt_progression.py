@@ -43,6 +43,7 @@ import json
 import time
 from typing import Optional
 
+import game_files
 import sftp_client
 
 # Copy of Barangay Tales Config.WeeklyRanking.titles / .factionTitles
@@ -90,6 +91,17 @@ def export_path(bot) -> str:
     return f"{lua.rstrip('/')}/{EXPORT}" if lua else ""
 
 
+async def resolve_export_path(bot) -> str:
+    """BT_PROGRESSION_PATH, else where BLib2 keeps the export (42.23: mod_storage/blib2/, else Lua/)."""
+    override = (getattr(bot.config, "BT_PROGRESSION_PATH", "") or "").strip()
+    if override or not export_path(bot):
+        return override or ""
+    try:
+        return await game_files.read_path_or(EXPORT, export_path(bot))
+    except Exception:
+        return export_path(bot)
+
+
 # The only parts of the export the bot reads. The rest (per-player stats,
 # windows, achievements, definitions) is most of the file, and the parsed copy
 # stays in memory between reads, so it is dropped right after parsing.
@@ -133,7 +145,7 @@ async def read_progression(bot, force: bool = False) -> Optional[dict]:
     now = time.time()
     if not force and _cache["data"] is not None and now - _cache["at"] < _CACHE_TTL:
         return _cache["data"]
-    path = export_path(bot)
+    path = await resolve_export_path(bot)
     data = await _read_json(path) if path else None
     if data is None:
         return _cache["data"]

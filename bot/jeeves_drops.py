@@ -10,6 +10,7 @@ Add to Jeeves bot:
 """
 
 import asyncio
+import re
 from typing import Dict, Optional
 
 import discord
@@ -43,6 +44,42 @@ def drop_mention(target: str, links: Dict[str, int]) -> Optional[int]:
     Jeeve's Drops writes the target's PZ username (`pending.username`);
     `links` maps lower-cased PZ username -> Discord id."""
     return links.get((target or "").strip().lower()) if links else None
+
+
+def _plain(text: str) -> str:
+    """Game text (player names, reasons) shown as plain text: no markdown, no pings."""
+    return discord.utils.escape_mentions(discord.utils.escape_markdown(str(text)))[:1500]
+
+
+def drops_reply(outcome: dict) -> tuple[bool | None, str]:
+    """(ok, text) for a Drops command's outcome from lua_bridge (2026-12-01).
+
+    ok None: BLib2's bridge did not answer in time. Through Jeeve's Integration (GAME_BRIDGE=jeeves) nothing answers,
+    so a written command is all we know (ok True, text "")."""
+    if not outcome.get("sent"):
+        return False, "Could not write the command file (SFTP)."
+    if outcome.get("bridge") != "blib2":
+        return True, ""
+    r = outcome.get("result")
+    if not r:
+        return None, (f"No answer from the game in {lua_bridge.DISCORD_RESULT_WAIT:g} s: the server may be down or "
+                      "restarting, or BLib2 Admin's Discord bridge is off (setting DiscordBridge).")
+    message = _plain(r.get("message") or "")
+    if r.get("ok"):
+        return True, message
+    code = re.sub(r"[^A-Za-z0-9_]", "", str(r.get("code") or "error"))[:32] or "error"   # shown in `code`
+    return False, f"{message or 'Refused.'}\n`{code}`"
+
+
+def _log_outcome(command: str, user: str, ok: bool | None, text: str) -> None:
+    state = "ok" if ok else ("no answer" if ok is None else "failed")
+    print(f"[JeevesDrops] /{command} by {lua_bridge.log_value(user, 64)}: {state}"
+          + (f": {lua_bridge.log_value(text, 200)}" if text else ""))
+
+
+def _failed_embed(title: str, ok: bool | None, text: str) -> discord.Embed:
+    return discord.Embed(title=title, description=text,
+                         colour=discord.Colour.orange() if ok is None else discord.Colour.red())
 
 
 class JeevesDropsCog(commands.Cog):
@@ -210,8 +247,11 @@ class JeevesDropsCog(commands.Cog):
         crate_type = type.value if type else None
         crate_label = type.name if type else "Random"
 
-        success = await lua_bridge.airdrop(player, crate_type)
-        if success:
+        outcome = await lua_bridge.airdrop(player, crate_type, by=interaction.user.display_name,
+                                           by_id=str(interaction.user.id))
+        ok, text = drops_reply(outcome)
+        _log_outcome("airdrop", interaction.user.display_name, ok, text)
+        if ok:
             target_str = f"**{player}**" if player else "**Random player**"
             emoji = CRATE_EMOJIS.get(crate_label, "📦")
 
@@ -220,6 +260,8 @@ class JeevesDropsCog(commands.Cog):
                 f"🎯 Target: {target_str}\n"
                 f"{emoji} Crate: **{crate_label}**"
             )
+            if text:
+                desc += f"\n{text}"
 
             embed = discord.Embed(
                 title=f"{emoji} Air Drop Triggered!",
@@ -228,13 +270,12 @@ class JeevesDropsCog(commands.Cog):
             )
             # Personal airdrops are confirmed privately so the target isn't
             # publicly announced (which would make them a target).
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True,
+                                            allowed_mentions=discord.AllowedMentions.none())
         else:
-            await interaction.followup.send(embed=discord.Embed(
-                title="Failed to trigger air drop",
-                description="Could not write the command file.",
-                colour=discord.Colour.red()
-            ), ephemeral=True)
+            await interaction.followup.send(
+                embed=_failed_embed("Air drop not triggered" if ok is False else "Air drop: no answer", ok, text),
+                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
     # ── /airdropstatus ──────────────────────────────────────────────────
 
@@ -246,16 +287,17 @@ class JeevesDropsCog(commands.Cog):
     async def cmd_airdropstatus(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer()
 
-        success = await lua_bridge.airdrop_status()
-        if not success:
-            await interaction.followup.send(embed=discord.Embed(
-                title="Failed",
-                description="Could not write the command file.",
-                colour=discord.Colour.red()
-            ), ephemeral=True)
+        outcome = await lua_bridge.airdrop_status(by=interaction.user.display_name, by_id=str(interaction.user.id))
+        ok, text = drops_reply(outcome)
+        _log_outcome("airdropstatus", interaction.user.display_name, ok, text)
+        if not ok:
+            await interaction.followup.send(
+                embed=_failed_embed("📦 Air Drop Status: failed" if ok is False else "📦 Air Drop Status: no answer", ok, text),
+                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
-        await asyncio.sleep(3)
+        if outcome.get("bridge") != "blib2":
+            await asyncio.sleep(3)   # Jeeve's Integration: wait for Drops to write; BLib2 answers after it wrote
 
         status = await lua_bridge.read_drops_status()
         if not status or status.get("phase") != "status":
@@ -429,23 +471,23 @@ class JeevesDropsCog(commands.Cog):
     async def cmd_supply_event(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer()
 
-        success = await lua_bridge.supply_event()
-        if success:
+        outcome = await lua_bridge.supply_event(by=interaction.user.display_name, by_id=str(interaction.user.id))
+        ok, text = drops_reply(outcome)
+        _log_outcome("supplyevent", interaction.user.display_name, ok, text)
+        if ok:
             embed = discord.Embed(
                 title="🚨 Supply Event Triggered!",
                 description=(
-                    f"Triggered by **{interaction.user.display_name}**\n"
+                    f"Triggered by **{_plain(interaction.user.display_name)}**\n"
                     f"A supply drop event will fire at the next tick."
                 ),
                 colour=discord.Colour.red()
             )
-            await interaction.followup.send(embed=embed)
+            await interaction.followup.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
         else:
-            await interaction.followup.send(embed=discord.Embed(
-                title="Failed to trigger supply event",
-                description="Could not write the command file.",
-                colour=discord.Colour.red()
-            ), ephemeral=True)
+            await interaction.followup.send(
+                embed=_failed_embed("Supply event not triggered" if ok is False else "Supply event: no answer", ok, text),
+                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
     # ── /supplyeventstatus ──────────────────────────────────────────────
 
@@ -457,16 +499,18 @@ class JeevesDropsCog(commands.Cog):
     async def cmd_supply_event_status(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer()
 
-        success = await lua_bridge.supply_event_status()
-        if not success:
-            await interaction.followup.send(embed=discord.Embed(
-                title="Failed",
-                description="Could not write the command file.",
-                colour=discord.Colour.red()
-            ), ephemeral=True)
+        outcome = await lua_bridge.supply_event_status(by=interaction.user.display_name, by_id=str(interaction.user.id))
+        ok, text = drops_reply(outcome)
+        _log_outcome("supplyeventstatus", interaction.user.display_name, ok, text)
+        if not ok:
+            await interaction.followup.send(
+                embed=_failed_embed("🚨 Supply Event Status: failed" if ok is False else "🚨 Supply Event Status: no answer",
+                                    ok, text),
+                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
-        await asyncio.sleep(3)
+        if outcome.get("bridge") != "blib2":
+            await asyncio.sleep(3)   # Jeeve's Integration: wait for Drops to write; BLib2 answers after it wrote
 
         status = await lua_bridge.read_supply_event_status()
         if not status or status.get("phase") != "status":

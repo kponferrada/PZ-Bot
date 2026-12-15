@@ -5,6 +5,7 @@ return {
         day = 0,
         month = 0,
         year = 1993,
+        worldAgeDays = 0,
         elapsedDays = 0,
         isNight = true,
         temperature = 0,
@@ -58,6 +59,9 @@ return {
     ranks = {
         count = 0,
     },
+    drops = {
+        on = false,
+    },
     lookup = {
         query = "nail",
         at = 1700000003,
@@ -75,7 +79,7 @@ return {
         protocol = 2,
         channel = "discord",
         owner = "blib2admin",
-        blib2 = "2.19.0",
+        blib2 = "2.20.0",
         timestamp = 1700000003,
         results = {
             r1 = {
