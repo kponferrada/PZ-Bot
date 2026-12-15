@@ -25,6 +25,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+import game_files
 import lua_bridge
 from checks import admin_only
 
@@ -89,6 +90,17 @@ def player_line(p: dict) -> str:
     extra = f" ({', '.join(flags)})" if flags else ""
     return (f"**{p.get('name')}** — {p.get('x')},{p.get('y')},{p.get('z')} · "
             f"{p.get('hours', 0)} h survived · {p.get('kills', 0)} kills{extra}")
+
+
+async def noclip_command() -> str:
+    """The RCON command that sets no-clip on another player.
+
+    PZ 42.23 split it: `noclip` only toggles the caller (no player argument) and
+    `noclipplayer <user> [-true|-false]` targets a player (needs
+    ToggleNoclipEveryone). 42.22 has only `noclip <user> [-true|-false]`.
+    A 42.23 server is told apart by its mod_storage folder (game_files.modern).
+    """
+    return "noclipplayer" if await game_files.modern() else "noclip"
 
 
 class GameAdmin(commands.Cog):
@@ -264,7 +276,7 @@ class GameAdmin(commands.Cog):
     async def cmd_noclip(self, interaction: discord.Interaction, player: str, on: bool = True) -> None:
         await interaction.response.defer(ephemeral=True)
         await self._rcon(interaction, f"No-clip {'on' if on else 'off'}: {player}",
-                         rcon_line("noclip", quote(player), "-true" if on else "-false"))
+                         rcon_line(await noclip_command(), quote(player), "-true" if on else "-false"))
 
     @app_commands.command(name="tpto", description="Teleport a player to coordinates.")
     @app_commands.describe(player="PZ username", x="X", y="Y", z="Floor (0 = ground)")
