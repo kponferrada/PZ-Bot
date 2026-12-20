@@ -82,4 +82,5 @@ The bot is one side of file protocols owned by other repos in
 - The host's SFTP server rejects rename, so `write_text` writes directly. Don't reintroduce tmp+rename.
 - When a player dies, PZ logs a leave and then a join. player_tracker holds a leave for 15 s (`_RESPAWN_WINDOW`) and drops both if the join follows.
 - B42 logs animals as players. player_tracker reports deaths only for known players.
+- The ID before the name in `_user.txt` is the SteamID only in Steam mode; without Steam it is the IP (`127.0.0.1 "Name" fully connected (…)`). The join/leave patterns accept any token (`_ID`); a digits-only one silently lost every join and leave (2026-11-30, after a server wipe; `tests/test_user_log_lines.py`).
 - `WORKSHOP_UPDATE_CHANNEL_ID` / `_ROLE_ID` are loaded but unused.
