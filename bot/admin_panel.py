@@ -87,6 +87,8 @@ GROUPS = (
     Group("\U0001f392 In game: give & help", "Through BLib2 Admin's Discord bridge: items, XP and tokens (held for "
           "the next login when offline), heal, unstuck, a private message. Logged in BLib2's staff log.", 0x27AE60, (
         Action("giveitem", "Give item", "giveitem", "\U0001f381", GREEN),
+        Action("give", "Give to a group", "give", "\U0001f4e3", GREEN),
+        Action("kits", "Kits", "kits", "\U0001f4e6", BLUE),
         Action("finditem", "Find item id", "finditem", "\U0001f50e"),
         Action("givexp", "Give XP", "givexp", "\U0001f4c8", GREEN),
         Action("givetokens", "Give tokens", "givetokens", "\U0001fa99", GREEN),

@@ -30,6 +30,7 @@ FEATURES = {
     "chat_relay": "In-game \u2194 Discord chat relay",
     "status_dashboard": "Status dashboard (auto-updating panel)",
     "whitelist": "Whitelist application notifications",
+    "item_grants": "Item grants and kits from Discord (/give, /givekit, /kits)",
 }
 
 # Old key names (pre-rename) -> current key. Used to migrate an existing

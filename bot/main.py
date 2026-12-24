@@ -119,6 +119,9 @@ class Config:
         # Dedicated channel for join/leave notifications (0 = fall back to DISCORD_CHANNEL_ID)
         self.JOIN_LEAVE_CHANNEL_ID = _env_int("JOIN_LEAVE_CHANNEL_ID", 0)
 
+        # Public result cards of /give and /givekit (0 = the channel the command ran in)
+        self.GRANT_CHANNEL_ID = _env_int("GRANT_CHANNEL_ID", 0)
+
         # Whitelist request system
         self.WHITELIST_CHANNEL_ID = _env_int("WHITELIST_CHANNEL_ID", 0)
         self.WHITELIST_APPROVAL_CHANNEL_ID = _env_int("WHITELIST_APPROVAL_CHANNEL_ID", 0)
@@ -410,7 +413,8 @@ class PZBot(commands.Bot):
         for ext in ("player_tracker", "death_log", "rank_sync", "chat_relay", "siege_night",
                     "jeeves_drops", "jamies_fortune", "jamies_collapse", "jeeves_modmanager", "server_status",
                     "restart_watch", "feature_controls", "whitelist", "stats", "weekly_rp", "cleanup",
-                    "help", "admin_panel", "player_panel", "season", "game_admin"):
+                    "help", "admin_panel", "player_panel", "season", "game_admin",
+                    "item_grants"):
             try:
                 await self.load_extension(ext)
                 print(f"Loaded {ext}")
