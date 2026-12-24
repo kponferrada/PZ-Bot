@@ -6,10 +6,12 @@ Bridges in-game PZ chat with a Discord channel.
 Game -> Discord:
   - Tails the server chat log over SFTP
   - Strips <RGB:...> color tags from author names
-  - Posts as plain text with ANSI color codes for ranked players
+  - Posts the line as BLib2 Client's chat shows it: the player's mood, the name,
+    emojis as pictures, item and map links (chat_text.py, chat_emoji.py)
 
 Discord -> Game:
   - Listens for messages in the relay channel
+  - Emojis become the :code: the game draws, or a readable :name:
   - Forwards them to the PZ server via the Lua file bridge (SFTP)
 
 Config (config.env):
@@ -17,6 +19,7 @@ Config (config.env):
   SFTP_LOGS_DIR=          (remote path to the PZ server Logs folder)
 """
 
+import asyncio
 import re
 import os
 import time
@@ -24,8 +27,9 @@ import discord
 from discord.ext import commands, tasks
 from typing import Optional
 
+import chat_emoji
+import chat_text
 import lua_bridge
-import ranks
 import sftp_client
 
 # Regex to strip PZ rich-text tags from author names
@@ -40,13 +44,11 @@ CHAT_LINE_RE = re.compile(
 
 # How often to re-list the Logs folder for a newer (rotated) chat log.
 _RESCAN_SECONDS = 10
+# BLib2 writes its status file (players' moods) every 10 s.
+_MOODS_SECONDS = 10
 
 # Chat types we relay
 RELAY_CHAT_TYPES = {'General'}
-
-# Discord ANSI color codes (used inside ```ansi blocks)
-ANSI_COLORS = {n: r.ansi for n, r in ranks.RANKS.items()}
-
 
 # In-game chat must never ping anyone on Discord.
 _NO_MENTIONS = discord.AllowedMentions.none()
@@ -71,6 +73,9 @@ class ChatRelay(commands.Cog):
         self._buffer = ""  # trailing partial line from the last read
         self._last_scan = 0.0  # monotonic time of the last Logs/ listing
         self._active = False
+        self._moods = {}  # lower-case username -> emoji code
+        self._moods_at = None  # monotonic time they were read
+        self._emoji_task = None
 
         if not self._channel_id:
             print("[ChatRelay] WARNING: CHAT_RELAY_CHANNEL_ID not set. Relay disabled.")
@@ -78,36 +83,35 @@ class ChatRelay(commands.Cog):
 
         self._active = True
         self._tail_chat_log.start()
+        self._emoji_task = asyncio.create_task(self._sync_emoji())
         print(f"[ChatRelay] Relay active. Channel={self._channel_id} Logs={self._log_dir}")
 
     def cog_unload(self):
         if self._active:
             self._tail_chat_log.cancel()
+            if self._emoji_task:
+                self._emoji_task.cancel()
 
     def _get_channel(self) -> Optional[discord.TextChannel]:
         return self.bot.get_channel(self._channel_id)
 
-    def _get_rank_for_author(self, author: str) -> int:
-        """Look up the rank for a PZ username from the RankSync cog."""
-        rank_cog = self.bot.get_cog("RankSync")
-        if not rank_cog:
-            return 0
-        for pz_name, rank in rank_cog._ranks.items():
-            if pz_name.lower() == author.lower():
-                return rank
-        return 0
+    async def _sync_emoji(self):
+        """Put the game's chat emojis on Discord (once; later starts only check)."""
+        await self.bot.wait_until_ready()
+        try:
+            n = await chat_emoji.sync(self.bot)
+            print(f"[ChatRelay] Chat emojis ready ({n} uploaded).")
+        except Exception as e:
+            print(f"[ChatRelay] Chat emojis not uploaded, plain ones are used: {e}")
 
-    def _format_message(self, chat_type: str, author: str, text: str) -> str:
-        """Format a chat message for Discord with ANSI rank colors."""
-        rank = self._get_rank_for_author(author)
-        ansi_code = ANSI_COLORS.get(rank)
-        if ansi_code:
-            # Inside a code block only a ``` run can break out; defuse it.
-            author, text = (t.replace("`", "\u02cb") for t in (author, text))
-            return f"```ansi\n\u001b[{ansi_code}m[{author}]\u001b[0m: {text}\n```"
-        author = discord.utils.escape_markdown(author)
-        text = discord.utils.escape_markdown(text)
-        return f"**[{author}]**: {text}"
+    async def _mood_of(self, author: str) -> Optional[str]:
+        """The player's mood (an emoji code) from BLib2 Admin's status file,
+        which is read again only when it is needed and may have changed."""
+        now = time.monotonic()
+        if self._moods_at is None or now - self._moods_at >= _MOODS_SECONDS:
+            self._moods_at = now
+            self._moods = await lua_bridge.read_chat_moods()
+        return self._moods.get(author.lower())
 
     # ================================================================
     # Game -> Discord: tail the chat log over SFTP
@@ -191,12 +195,11 @@ class ChatRelay(commands.Cog):
 
                 clean_author = strip_rgb_tags(raw_author)
 
-                if not message_text.strip():
+                if not chat_text.plain(message_text):
                     continue
 
-                msg = self._format_message(chat_type, clean_author, message_text)
-
                 if self.bot.features.is_enabled("chat_relay"):
+                    msg = chat_text.render(clean_author, message_text, await self._mood_of(clean_author))
                     try:
                         await channel.send(msg, allowed_mentions=_NO_MENTIONS)
                     except discord.HTTPException as e:
@@ -243,9 +246,9 @@ class ChatRelay(commands.Cog):
         if not self.bot.features.is_enabled("chat_relay"):
             return
         try:
-            display_name = message.author.display_name
             # clean_content turns <@123>/<#456> into readable @name/#channel.
-            await lua_bridge.chat_relay(display_name, message.clean_content)
+            await lua_bridge.chat_relay(chat_text.from_discord(message.author.display_name),
+                                        chat_text.from_discord(message.clean_content))
         except Exception as e:
             print(f"[ChatRelay] Relay error: {e}")
 

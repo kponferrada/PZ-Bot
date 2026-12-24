@@ -549,7 +549,8 @@ jackpots, whitelist, …). The next tag should be `v0.5.0`.
 | Banner images | `ANNOUNCE_*_IMAGE` in `config.env`; files in `bot/assets/` |
 | Join / leave / death wording | `player_tracker.py`, `death_log.py` |
 | Death certificate art | `bot/assets/death-certificate-source.webp` → `python scripts/build_death_certificate.py` (needs numpy + opencv) → `death-certificate.png`; field positions in `death_card.py` |
-| Rank names and colours | `RANKS` in `bot/ranks.py` (one table for /myrank, /setrank, /listlinks and the chat relay colours; must match the server's `JeevesIntegration.RankColor_n`), Discord role names in `RANK_1..6` (config) and `ROLE_TO_RANK` in `rank_sync.py` |
+| Rank names and colours | `RANKS` in `bot/ranks.py` (one table for /myrank, /setrank, /listlinks and /repboard; must match the server's `JeevesIntegration.RankColor_n`), Discord role names in `RANK_1..6` (config) and `ROLE_TO_RANK` in `rank_sync.py` |
+| Chat relay emojis | BLib2's `tools/kit/fluent_emoji.py`, then run it with `--bot <this repo>/bot` (Microsoft Fluent Emoji, MIT, `bot/assets/chat_emoji/LICENSE`). The bot uploads them as its own emojis at start |
 | Relayed chat channels | `RELAY_CHAT_TYPES` in `chat_relay.py` |
 | Emoji | `EMOJI_*` in `config.env` |
 

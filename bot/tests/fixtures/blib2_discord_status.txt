@@ -45,6 +45,7 @@ return {
             hours = 0,
             kills = 0,
             vehicle = false,
+            mood = "cool",
         },
     },
     sounds = {
