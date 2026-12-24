@@ -41,6 +41,7 @@ import bt_progression
 import cards
 from checks import admin_only
 import ranks
+import game_files
 import lua_bridge
 import sftp_client
 
@@ -201,6 +202,8 @@ class RankSync(commands.Cog):
 
     async def _write_ranks_file(self) -> bool:
         path = self._get_ranks_file_path()
+        if path and game_files.mode() != "lua" and path.endswith("/" + RANKS_FILENAME):
+            path = await game_files.write_path(RANKS_FILENAME)   # 42.23: Jeeve's mod_storage folder
         if not path:
             print("[RankSync] ERROR: No valid path for rank file!")
             return False

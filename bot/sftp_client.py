@@ -172,6 +172,16 @@ class SftpClient:
     async def exists(self, path: str) -> bool:
         return (await self.stat(path)) is not None
 
+    async def makedirs(self, path: str) -> None:
+        """Make `path` and its parents (no error when it exists)."""
+        await self._ensure()
+        try:
+            await self._run(f"makedirs({path})", self._sftp.makedirs(path, exist_ok=True))
+        except SftpError:
+            raise
+        except Exception as exc:
+            raise SftpError(f"makedirs({path}): {exc}") from exc
+
     async def list_dir(self, path: str) -> list[str]:
         """Return the base names in `path`."""
         await self._ensure()

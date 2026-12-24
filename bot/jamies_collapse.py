@@ -44,6 +44,7 @@ from discord.ext import commands, tasks
 
 import cards
 import lua_bridge
+import game_files
 import sftp_client
 
 PREFIX = "JAMIE'S COLLAPSE"
@@ -622,8 +623,8 @@ class JamiesCollapseCog(commands.Cog):
             return
         try:
             sftp = sftp_client.get()
-            path = self._log_path()
-            st = await sftp.stat(path)
+            # 42.23: mod_storage/<owner>/ once the mod wrote there, else the old Lua/ file
+            path, st = await game_files.resolve_read(lua_bridge.JAMIES_COLLAPSE_FILE)
             if st is None:
                 # Mod not installed / nothing announced yet.
                 self._file = None
@@ -638,6 +639,13 @@ class JamiesCollapseCog(commands.Cog):
                 # first post), read from the start so that post isn't dropped;
                 # on startup with an existing log, skip history.
                 self._pos = 0 if self._saw_absent else size
+                self._file = path
+                self._buffer = ""
+            elif path != self._file:
+                # The mod's first write on 42.23 starts a new file in mod_storage that hides
+                # the old one: everything in it is new.
+                print(f"[{type(self).__name__}] now reading {path}")
+                self._pos = 0
                 self._file = path
                 self._buffer = ""
             elif size < self._pos:
