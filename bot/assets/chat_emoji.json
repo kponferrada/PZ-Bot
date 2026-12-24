@@ -1,0 +1,943 @@
+{
+ "about": "Written by BLib2's tools/kit/fluent_emoji.py --bot; do not edit. Art: Microsoft Fluent Emoji (MIT).",
+ "emoji": [
+  {
+   "code": "smile",
+   "glyph": "\ud83d\ude42",
+   "name": "slightly smiling face"
+  },
+  {
+   "code": "grin",
+   "glyph": "\ud83d\ude00",
+   "name": "grinning face"
+  },
+  {
+   "code": "joy",
+   "glyph": "\ud83d\ude02",
+   "name": "face with tears of joy"
+  },
+  {
+   "code": "rofl",
+   "glyph": "\ud83e\udd23",
+   "name": "rolling on the floor laughing"
+  },
+  {
+   "code": "wink",
+   "glyph": "\ud83d\ude09",
+   "name": "winking face"
+  },
+  {
+   "code": "tongue",
+   "glyph": "\ud83d\ude1b",
+   "name": "face with tongue"
+  },
+  {
+   "code": "cool",
+   "glyph": "\ud83d\ude0e",
+   "name": "smiling face with sunglasses"
+  },
+  {
+   "code": "love",
+   "glyph": "\ud83d\ude0d",
+   "name": "smiling face with heart-eyes"
+  },
+  {
+   "code": "blush",
+   "glyph": "\ud83d\ude0a",
+   "name": "smiling face with smiling eyes"
+  },
+  {
+   "code": "think",
+   "glyph": "\ud83e\udd14",
+   "name": "thinking face"
+  },
+  {
+   "code": "neutral",
+   "glyph": "\ud83d\ude10",
+   "name": "neutral face"
+  },
+  {
+   "code": "smirk",
+   "glyph": "\ud83d\ude0f",
+   "name": "smirking face"
+  },
+  {
+   "code": "sad",
+   "glyph": "\u2639\ufe0f",
+   "name": "frowning face"
+  },
+  {
+   "code": "cry",
+   "glyph": "\ud83d\ude22",
+   "name": "crying face"
+  },
+  {
+   "code": "sob",
+   "glyph": "\ud83d\ude2d",
+   "name": "loudly crying face"
+  },
+  {
+   "code": "wow",
+   "glyph": "\ud83d\ude2e",
+   "name": "face with open mouth"
+  },
+  {
+   "code": "angry",
+   "glyph": "\ud83d\ude20",
+   "name": "angry face"
+  },
+  {
+   "code": "rage",
+   "glyph": "\ud83d\ude21",
+   "name": "pouting face"
+  },
+  {
+   "code": "scream",
+   "glyph": "\ud83d\ude31",
+   "name": "face screaming in fear"
+  },
+  {
+   "code": "fear",
+   "glyph": "\ud83d\ude28",
+   "name": "fearful face"
+  },
+  {
+   "code": "sweat",
+   "glyph": "\ud83d\ude13",
+   "name": "downcast face with sweat"
+  },
+  {
+   "code": "sleep",
+   "glyph": "\ud83d\ude34",
+   "name": "sleeping face"
+  },
+  {
+   "code": "sick",
+   "glyph": "\ud83e\udd22",
+   "name": "nauseated face"
+  },
+  {
+   "code": "vomit",
+   "glyph": "\ud83e\udd2e",
+   "name": "face vomiting"
+  },
+  {
+   "code": "dizzy",
+   "glyph": "\ud83d\ude35\u200d\ud83d\udcab",
+   "name": "face with spiral eyes"
+  },
+  {
+   "code": "shush",
+   "glyph": "\ud83e\udd2b",
+   "name": "shushing face"
+  },
+  {
+   "code": "clown",
+   "glyph": "\ud83e\udd21",
+   "name": "clown face"
+  },
+  {
+   "code": "cowboy",
+   "glyph": "\ud83e\udd20",
+   "name": "cowboy hat face"
+  },
+  {
+   "code": "melt",
+   "glyph": "\ud83e\udee0",
+   "name": "melting face"
+  },
+  {
+   "code": "salute",
+   "glyph": "\ud83e\udee1",
+   "name": "saluting face"
+  },
+  {
+   "code": "mindblown",
+   "glyph": "\ud83e\udd2f",
+   "name": "exploding head"
+  },
+  {
+   "code": "skull",
+   "glyph": "\ud83d\udc80",
+   "name": "skull"
+  },
+  {
+   "code": "crossbones",
+   "glyph": "\u2620\ufe0f",
+   "name": "skull and crossbones"
+  },
+  {
+   "code": "ghost",
+   "glyph": "\ud83d\udc7b",
+   "name": "ghost"
+  },
+  {
+   "code": "zombie",
+   "glyph": "\ud83e\udddf",
+   "name": "person zombie"
+  },
+  {
+   "code": "brain",
+   "glyph": "\ud83e\udde0",
+   "name": "brain"
+  },
+  {
+   "code": "coffin",
+   "glyph": "\u26b0\ufe0f",
+   "name": "coffin"
+  },
+  {
+   "code": "blood",
+   "glyph": "\ud83e\ude78",
+   "name": "drop of blood"
+  },
+  {
+   "code": "biohazard",
+   "glyph": "\u2623\ufe0f",
+   "name": "biohazard"
+  },
+  {
+   "code": "rat",
+   "glyph": "\ud83d\udc00",
+   "name": "rat"
+  },
+  {
+   "code": "spider",
+   "glyph": "\ud83d\udd77\ufe0f",
+   "name": "spider"
+  },
+  {
+   "code": "crow",
+   "glyph": "\ud83d\udc26\u200d\u2b1b",
+   "name": "blackbird"
+  },
+  {
+   "code": "thumbsup",
+   "glyph": "\ud83d\udc4d",
+   "name": "thumbs up"
+  },
+  {
+   "code": "thumbsdown",
+   "glyph": "\ud83d\udc4e",
+   "name": "thumbs down"
+  },
+  {
+   "code": "ok",
+   "glyph": "\ud83d\udc4c",
+   "name": "ok hand"
+  },
+  {
+   "code": "wave",
+   "glyph": "\ud83d\udc4b",
+   "name": "waving hand"
+  },
+  {
+   "code": "clap",
+   "glyph": "\ud83d\udc4f",
+   "name": "clapping hands"
+  },
+  {
+   "code": "pray",
+   "glyph": "\ud83d\ude4f",
+   "name": "folded hands"
+  },
+  {
+   "code": "muscle",
+   "glyph": "\ud83d\udcaa",
+   "name": "flexed biceps"
+  },
+  {
+   "code": "fist",
+   "glyph": "\ud83d\udc4a",
+   "name": "oncoming fist"
+  },
+  {
+   "code": "peace",
+   "glyph": "\u270c\ufe0f",
+   "name": "victory hand"
+  },
+  {
+   "code": "handshake",
+   "glyph": "\ud83e\udd1d",
+   "name": "handshake"
+  },
+  {
+   "code": "heart",
+   "glyph": "\u2764\ufe0f",
+   "name": "red heart"
+  },
+  {
+   "code": "broken",
+   "glyph": "\ud83d\udc94",
+   "name": "broken heart"
+  },
+  {
+   "code": "fire",
+   "glyph": "\ud83d\udd25",
+   "name": "fire"
+  },
+  {
+   "code": "star",
+   "glyph": "\u2b50",
+   "name": "star"
+  },
+  {
+   "code": "hundred",
+   "glyph": "\ud83d\udcaf",
+   "name": "hundred points"
+  },
+  {
+   "code": "check",
+   "glyph": "\u2705",
+   "name": "check mark button"
+  },
+  {
+   "code": "x",
+   "glyph": "\u274c",
+   "name": "cross mark"
+  },
+  {
+   "code": "warning",
+   "glyph": "\u26a0\ufe0f",
+   "name": "warning"
+  },
+  {
+   "code": "boom",
+   "glyph": "\ud83d\udca5",
+   "name": "collision"
+  },
+  {
+   "code": "eyes",
+   "glyph": "\ud83d\udc40",
+   "name": "eyes"
+  },
+  {
+   "code": "party",
+   "glyph": "\ud83c\udf89",
+   "name": "party popper"
+  },
+  {
+   "code": "zzz",
+   "glyph": "\ud83d\udca4",
+   "name": "zzz"
+  },
+  {
+   "code": "axe",
+   "glyph": "\ud83e\ude93",
+   "name": "axe"
+  },
+  {
+   "code": "knife",
+   "glyph": "\ud83d\udd2a",
+   "name": "kitchen knife"
+  },
+  {
+   "code": "gun",
+   "glyph": "\ud83d\udd2b",
+   "name": "water pistol"
+  },
+  {
+   "code": "bomb",
+   "glyph": "\ud83d\udca3",
+   "name": "bomb"
+  },
+  {
+   "code": "shield",
+   "glyph": "\ud83d\udee1\ufe0f",
+   "name": "shield"
+  },
+  {
+   "code": "hammer",
+   "glyph": "\ud83d\udd28",
+   "name": "hammer"
+  },
+  {
+   "code": "wrench",
+   "glyph": "\ud83d\udd27",
+   "name": "wrench"
+  },
+  {
+   "code": "toolbox",
+   "glyph": "\ud83e\uddf0",
+   "name": "toolbox"
+  },
+  {
+   "code": "syringe",
+   "glyph": "\ud83d\udc89",
+   "name": "syringe"
+  },
+  {
+   "code": "bandage",
+   "glyph": "\ud83e\ude79",
+   "name": "adhesive bandage"
+  },
+  {
+   "code": "pill",
+   "glyph": "\ud83d\udc8a",
+   "name": "pill"
+  },
+  {
+   "code": "food",
+   "glyph": "\ud83e\udd6b",
+   "name": "canned food"
+  },
+  {
+   "code": "water",
+   "glyph": "\ud83d\udca7",
+   "name": "droplet"
+  },
+  {
+   "code": "beer",
+   "glyph": "\ud83c\udf7a",
+   "name": "beer mug"
+  },
+  {
+   "code": "backpack",
+   "glyph": "\ud83c\udf92",
+   "name": "backpack"
+  },
+  {
+   "code": "battery",
+   "glyph": "\ud83d\udd0b",
+   "name": "battery"
+  },
+  {
+   "code": "flashlight",
+   "glyph": "\ud83d\udd26",
+   "name": "flashlight"
+  },
+  {
+   "code": "tent",
+   "glyph": "\u26fa",
+   "name": "tent"
+  },
+  {
+   "code": "key",
+   "glyph": "\ud83d\udd11",
+   "name": "key"
+  },
+  {
+   "code": "lock",
+   "glyph": "\ud83d\udd12",
+   "name": "locked"
+  },
+  {
+   "code": "coin",
+   "glyph": "\ud83e\ude99",
+   "name": "coin"
+  },
+  {
+   "code": "money",
+   "glyph": "\ud83d\udcb0",
+   "name": "money bag"
+  },
+  {
+   "code": "gift",
+   "glyph": "\ud83c\udf81",
+   "name": "wrapped gift"
+  },
+  {
+   "code": "car",
+   "glyph": "\ud83d\ude97",
+   "name": "automobile"
+  },
+  {
+   "code": "truck",
+   "glyph": "\ud83d\udefb",
+   "name": "pickup truck"
+  },
+  {
+   "code": "fuel",
+   "glyph": "\u26fd",
+   "name": "fuel pump"
+  },
+  {
+   "code": "map",
+   "glyph": "\ud83d\uddfa\ufe0f",
+   "name": "world map"
+  },
+  {
+   "code": "compass",
+   "glyph": "\ud83e\udded",
+   "name": "compass"
+  },
+  {
+   "code": "pin",
+   "glyph": "\ud83d\udccd",
+   "name": "round pushpin"
+  },
+  {
+   "code": "sun",
+   "glyph": "\u2600\ufe0f",
+   "name": "sun"
+  },
+  {
+   "code": "rain",
+   "glyph": "\ud83c\udf27\ufe0f",
+   "name": "cloud with rain"
+  },
+  {
+   "code": "storm",
+   "glyph": "\u26c8\ufe0f",
+   "name": "cloud with lightning and rain"
+  },
+  {
+   "code": "snow",
+   "glyph": "\u2744\ufe0f",
+   "name": "snowflake"
+  },
+  {
+   "code": "moon",
+   "glyph": "\ud83c\udf19",
+   "name": "crescent moon"
+  },
+  {
+   "code": "night",
+   "glyph": "\ud83c\udf03",
+   "name": "night with stars"
+  },
+  {
+   "code": "crown",
+   "glyph": "\ud83d\udc51",
+   "name": "crown"
+  },
+  {
+   "code": "trophy",
+   "glyph": "\ud83c\udfc6",
+   "name": "trophy"
+  },
+  {
+   "code": "dog",
+   "glyph": "\ud83d\udc36",
+   "name": "dog face"
+  },
+  {
+   "code": "cat",
+   "glyph": "\ud83d\udc31",
+   "name": "cat face"
+  },
+  {
+   "code": "chat",
+   "glyph": "\ud83d\udcac",
+   "name": "speech balloon"
+  },
+  {
+   "code": "speak",
+   "glyph": "\ud83d\udde3\ufe0f",
+   "name": "speaking head"
+  },
+  {
+   "code": "globe",
+   "glyph": "\ud83c\udf10",
+   "name": "globe with meridians"
+  },
+  {
+   "code": "whisper",
+   "glyph": "\ud83d\udde8\ufe0f",
+   "name": "left speech bubble"
+  },
+  {
+   "code": "swords",
+   "glyph": "\u2694\ufe0f",
+   "name": "crossed swords"
+  },
+  {
+   "code": "house",
+   "glyph": "\ud83c\udfe0",
+   "name": "house"
+  },
+  {
+   "code": "scale",
+   "glyph": "\u2696\ufe0f",
+   "name": "balance scale"
+  },
+  {
+   "code": "siren",
+   "glyph": "\ud83d\udea8",
+   "name": "police car light"
+  },
+  {
+   "code": "clock",
+   "glyph": "\u23f0",
+   "name": "alarm clock"
+  },
+  {
+   "code": "search",
+   "glyph": "\ud83d\udd0d",
+   "name": "magnifying glass tilted left"
+  },
+  {
+   "code": "thought",
+   "glyph": "\ud83d\udcad",
+   "name": "thought balloon"
+  },
+  {
+   "code": "party2",
+   "glyph": "\ud83e\udd73",
+   "name": "partying face"
+  },
+  {
+   "code": "plead",
+   "glyph": "\ud83e\udd7a",
+   "name": "pleading face"
+  },
+  {
+   "code": "upside",
+   "glyph": "\ud83d\ude43",
+   "name": "upside-down face"
+  },
+  {
+   "code": "hug",
+   "glyph": "\ud83e\udd17",
+   "name": "hugging face"
+  },
+  {
+   "code": "nerd",
+   "glyph": "\ud83e\udd13",
+   "name": "nerd face"
+  },
+  {
+   "code": "zany",
+   "glyph": "\ud83e\udd2a",
+   "name": "zany face"
+  },
+  {
+   "code": "hot",
+   "glyph": "\ud83e\udd75",
+   "name": "hot face"
+  },
+  {
+   "code": "cold",
+   "glyph": "\ud83e\udd76",
+   "name": "cold face"
+  },
+  {
+   "code": "money2",
+   "glyph": "\ud83e\udd11",
+   "name": "money-mouth face"
+  },
+  {
+   "code": "halo",
+   "glyph": "\ud83d\ude07",
+   "name": "smiling face with halo"
+  },
+  {
+   "code": "devil",
+   "glyph": "\ud83d\ude08",
+   "name": "smiling face with horns"
+  },
+  {
+   "code": "alien",
+   "glyph": "\ud83d\udc7d",
+   "name": "alien"
+  },
+  {
+   "code": "bone",
+   "glyph": "\ud83e\uddb4",
+   "name": "bone"
+  },
+  {
+   "code": "candle",
+   "glyph": "\ud83d\udd6f\ufe0f",
+   "name": "candle"
+  },
+  {
+   "code": "bat",
+   "glyph": "\ud83e\udd87",
+   "name": "bat"
+  },
+  {
+   "code": "sparkles",
+   "glyph": "\u2728",
+   "name": "sparkles"
+  },
+  {
+   "code": "question",
+   "glyph": "\u2753",
+   "name": "red question mark"
+  },
+  {
+   "code": "exclaim",
+   "glyph": "\u2757",
+   "name": "red exclamation mark"
+  },
+  {
+   "code": "stop",
+   "glyph": "\ud83d\uded1",
+   "name": "stop sign"
+  },
+  {
+   "code": "pointup",
+   "glyph": "\u261d\ufe0f",
+   "name": "index pointing up"
+  },
+  {
+   "code": "raised",
+   "glyph": "\u270b",
+   "name": "raised hand"
+  },
+  {
+   "code": "crossed",
+   "glyph": "\ud83e\udd1e",
+   "name": "crossed fingers"
+  },
+  {
+   "code": "ear",
+   "glyph": "\ud83d\udc42",
+   "name": "ear"
+  },
+  {
+   "code": "tired",
+   "glyph": "\ud83d\ude2b",
+   "name": "tired face"
+  },
+  {
+   "code": "yawn",
+   "glyph": "\ud83e\udd71",
+   "name": "yawning face"
+  },
+  {
+   "code": "drool",
+   "glyph": "\ud83e\udd24",
+   "name": "drooling face"
+  },
+  {
+   "code": "mask",
+   "glyph": "\ud83d\ude37",
+   "name": "face with medical mask"
+  },
+  {
+   "code": "fever",
+   "glyph": "\ud83e\udd12",
+   "name": "face with thermometer"
+  },
+  {
+   "code": "hurt",
+   "glyph": "\ud83e\udd15",
+   "name": "face with head-bandage"
+  },
+  {
+   "code": "grimace",
+   "glyph": "\ud83d\ude2c",
+   "name": "grimacing face"
+  },
+  {
+   "code": "eyeroll",
+   "glyph": "\ud83d\ude44",
+   "name": "face with rolling eyes"
+  },
+  {
+   "code": "facepalm",
+   "glyph": "\ud83e\udd26",
+   "name": "person facepalming"
+  },
+  {
+   "code": "shrug",
+   "glyph": "\ud83e\udd37",
+   "name": "person shrugging"
+  },
+  {
+   "code": "run",
+   "glyph": "\ud83c\udfc3",
+   "name": "person running"
+  },
+  {
+   "code": "pointright",
+   "glyph": "\ud83d\udc49",
+   "name": "backhand index pointing right"
+  },
+  {
+   "code": "writing",
+   "glyph": "\u270d\ufe0f",
+   "name": "writing hand"
+  },
+  {
+   "code": "bow",
+   "glyph": "\ud83c\udff9",
+   "name": "bow and arrow"
+  },
+  {
+   "code": "saw",
+   "glyph": "\ud83e\ude9a",
+   "name": "carpentry saw"
+  },
+  {
+   "code": "chains",
+   "glyph": "\u26d3\ufe0f",
+   "name": "chains"
+  },
+  {
+   "code": "wood",
+   "glyph": "\ud83e\udeb5",
+   "name": "wood"
+  },
+  {
+   "code": "brick",
+   "glyph": "\ud83e\uddf1",
+   "name": "brick"
+  },
+  {
+   "code": "radio",
+   "glyph": "\ud83d\udcfb",
+   "name": "radio"
+  },
+  {
+   "code": "cigarette",
+   "glyph": "\ud83d\udeac",
+   "name": "cigarette"
+  },
+  {
+   "code": "coffee",
+   "glyph": "\u2615",
+   "name": "hot beverage"
+  },
+  {
+   "code": "bread",
+   "glyph": "\ud83c\udf5e",
+   "name": "bread"
+  },
+  {
+   "code": "meat",
+   "glyph": "\ud83e\udd69",
+   "name": "cut of meat"
+  },
+  {
+   "code": "apple",
+   "glyph": "\ud83c\udf4e",
+   "name": "red apple"
+  },
+  {
+   "code": "carrot",
+   "glyph": "\ud83e\udd55",
+   "name": "carrot"
+  },
+  {
+   "code": "fish",
+   "glyph": "\ud83d\udc1f",
+   "name": "fish"
+  },
+  {
+   "code": "fishing",
+   "glyph": "\ud83c\udfa3",
+   "name": "fishing pole"
+  },
+  {
+   "code": "seedling",
+   "glyph": "\ud83c\udf31",
+   "name": "seedling"
+  },
+  {
+   "code": "bed",
+   "glyph": "\ud83d\udecf\ufe0f",
+   "name": "bed"
+  },
+  {
+   "code": "door",
+   "glyph": "\ud83d\udeaa",
+   "name": "door"
+  },
+  {
+   "code": "hourglass",
+   "glyph": "\u231b",
+   "name": "hourglass done"
+  },
+  {
+   "code": "hospital",
+   "glyph": "\ud83c\udfe5",
+   "name": "hospital"
+  },
+  {
+   "code": "ambulance",
+   "glyph": "\ud83d\ude91",
+   "name": "ambulance"
+  },
+  {
+   "code": "helicopter",
+   "glyph": "\ud83d\ude81",
+   "name": "helicopter"
+  },
+  {
+   "code": "fog",
+   "glyph": "\ud83c\udf2b\ufe0f",
+   "name": "fog"
+  },
+  {
+   "code": "tornado",
+   "glyph": "\ud83c\udf2a\ufe0f",
+   "name": "tornado"
+  },
+  {
+   "code": "camp",
+   "glyph": "\ud83c\udfd5\ufe0f",
+   "name": "camping"
+  },
+  {
+   "code": "bike",
+   "glyph": "\ud83d\udeb2",
+   "name": "bicycle"
+  },
+  {
+   "code": "radioactive",
+   "glyph": "\u2622\ufe0f",
+   "name": "radioactive"
+  },
+  {
+   "code": "noentry",
+   "glyph": "\u26d4",
+   "name": "no entry"
+  },
+  {
+   "code": "sweatdrops",
+   "glyph": "\ud83d\udca6",
+   "name": "sweat droplets"
+  },
+  {
+   "code": "dash",
+   "glyph": "\ud83d\udca8",
+   "name": "dashing away"
+  }
+ ],
+ "emoticons": {
+  ":)": "smile",
+  ":-)": "smile",
+  ":D": "grin",
+  ":-D": "grin",
+  "xD": "rofl",
+  "XD": "rofl",
+  ";)": "wink",
+  ";-)": "wink",
+  ":P": "tongue",
+  ":p": "tongue",
+  ":(": "sad",
+  ":-(": "sad",
+  ":'(": "cry",
+  ":O": "wow",
+  ":o": "wow",
+  "B)": "cool",
+  "<3": "heart",
+  "</3": "broken",
+  ":|": "neutral"
+ },
+ "stickers": [
+  "zombie",
+  "skull",
+  "party",
+  "thumbsup",
+  "heart",
+  "fire",
+  "rofl",
+  "sob",
+  "rage",
+  "salute",
+  "mindblown",
+  "wave",
+  "clap",
+  "trophy",
+  "money",
+  "handshake",
+  "eyes",
+  "coffin",
+  "ghost",
+  "pray"
+ ]
+}

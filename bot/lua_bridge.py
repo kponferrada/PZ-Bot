@@ -27,6 +27,7 @@ import time
 import asyncio
 from pathlib import PurePosixPath
 
+import chat_text
 import game_files
 import sftp_client
 
@@ -722,6 +723,20 @@ async def discord_command(command: str, by: str | None = None, by_id: str | None
         await asyncio.sleep(1.5)
 
 
+async def read_chat_moods() -> dict[str, str]:
+    """Online players' chat moods, lower-case username -> emoji code (`mood` in
+    BLib2 Admin's players rows, 2026-12-25). {} without BLib2 or its file."""
+    try:
+        if not await uses_blib2():
+            return {}
+        players = (await read_discord_status() or {}).get("players")
+    except Exception as exc:
+        print(f"[LuaBridge] Chat moods not read: {exc}")
+        return {}
+    return {str(p["name"]).lower(): p["mood"] for p in keyed(players, "p")
+            if p.get("name") and isinstance(p.get("mood"), str)}
+
+
 async def write_discord_chat(author: str, message: str) -> bool:
     if _lua_dir is None:
         print("[LuaBridge] ERROR: Not initialized! Call lua_bridge.init(bot) first.")
@@ -729,7 +744,7 @@ async def write_discord_chat(author: str, message: str) -> bool:
     global _discord_chat_id
     _discord_chat_id += 1
     content = _build_lua_table("chat", _discord_chat_id, protocol=SIEGE_PROTOCOL,
-                               author=(author or "Discord")[:64], message=message[:300])
+                               author=chat_text.clip(author or "Discord", 64), message=chat_text.clip(message, 300))
     return await _write_file(await game_files.write_path(DISCORD_CHAT_FILE), _discord_chat_lock, content,
                              f"discord chat (id={_discord_chat_id})")
 
