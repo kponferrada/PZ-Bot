@@ -56,6 +56,8 @@ OWNERS = {
     "blib2_discord_commands.txt": "blib2",
     "blib2_discord_chat.txt": "blib2",
     "blib2_discord_ranks.txt": "blib2",
+    "blib2_items.txt": "blib2",
+    "blib2_item_icons.zip": "blib2",         # put there by hand (item_catalog.py)
     "BLib2/mods/blib2/leaderboards.json": "blib2",
     "BLib2/mods/barangaytales2/progression.json": "blib2",
     "player-death-logging.log": "blib2_admin",

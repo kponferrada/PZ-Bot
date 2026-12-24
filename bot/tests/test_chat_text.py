@@ -18,6 +18,7 @@ sys.path.insert(0, str(BOT))
 import chat_emoji  # noqa: E402
 import chat_relay  # noqa: E402
 import chat_text  # noqa: E402
+import item_catalog  # noqa: E402
 import lua_bridge  # noqa: E402
 
 CASES = json.loads((BOT / "tests" / "fixtures" / "chat_words.json").read_text(encoding="utf-8"))
@@ -29,6 +30,8 @@ render, from_discord = chat_text.render, chat_text.from_discord
 @pytest.fixture(autouse=True)
 def _no_uploads(monkeypatch):
     monkeypatch.setattr(chat_emoji, "_markup", {})
+    monkeypatch.setattr(item_catalog, "_items", {})
+    monkeypatch.setattr(item_catalog, "_markup", {})
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["line"][:30] for c in CASES])
@@ -64,7 +67,7 @@ def test_items_maps_stickers():
                                        ("Base.x2Scope", "x2 Scope"), ("Base.223Bullets", "223 Bullets"), ("Base.VHS_Retail", "VHS Retail"),
                                        ("Base.TVDinner", "TV Dinner")])
 def test_item_names_from_ids(full, name):
-    assert chat_text.item_name(full) == name
+    assert item_catalog.name(full) == name
 
 
 def test_player_text_is_never_markup():
@@ -183,6 +186,31 @@ def test_relay_sends_general_lines_only_and_pings_nobody(monkeypatch):
     assert [m for m, _ in sent] == [f"{chat_emoji.GLYPHS['cool']} **Midori:** it's {FIRE} @everyone", "**bob:** ok"]
     assert all(a is chat_relay._NO_MENTIONS for _, a in sent)
     assert reads == [1]                                     # one read for both lines
+
+
+def test_an_item_line_gets_its_icon_first(monkeypatch):
+    calls = []
+
+    async def none():
+        return {}
+
+    async def refresh():
+        calls.append("refresh")
+        return False
+
+    async def ensure(bot, fulls):
+        calls.append(fulls)
+        item_catalog._items = {"Base.Axe": ("Fire Axe", "Axe")}
+        item_catalog._markup = {"axe": "<:it_axe_abcdef:7>"}
+
+    monkeypatch.setattr(lua_bridge, "read_chat_moods", none)
+    monkeypatch.setattr(item_catalog, "refresh", refresh)
+    monkeypatch.setattr(item_catalog, "ensure", ensure)
+    log = "[x][info] Got message:ChatMessage{chat=General, author='bob', text='%s'}.\n"
+    cog, sent = _cog(monkeypatch, log % "hi" + log % "take [item:Base.Axe]")
+    asyncio.run(chat_relay.ChatRelay._tail_chat_log.coro(cog))
+    assert calls == ["refresh", ["Base.Axe"]]
+    assert [m for m, _ in sent] == ["**bob:** hi", "**bob:** take <:it_axe_abcdef:7> **Fire Axe**"]
 
 
 def test_discord_line_reaches_the_game_as_codes(monkeypatch):

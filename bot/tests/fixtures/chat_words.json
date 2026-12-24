@@ -35,6 +35,8 @@
     "words": [["item", "Katana", false]] },
   { "line": "[item:Base.Katana|50%zz_off]",
     "words": [["item", "Katana (50%zz off)", false]] },
+  { "line": "[item:Base.Nope] is not one",
+    "words": [["text", "[item:Base.Nope]", false], ["text", "is", false], ["text", "not", false], ["text", "one", false]] },
   { "line": "meet at [map:8000,11400].",
     "words": [["text", "meet", false], ["text", "at", false], ["map", "Map 8000, 11400", false], ["text", ".", true]] },
   { "line": "[map:99999,1]",

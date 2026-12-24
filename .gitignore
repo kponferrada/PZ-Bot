@@ -29,5 +29,10 @@ deaths.json
 season_state.json
 archive/
 
+# Item icons: the game's and mods' own pictures, never commit (item_catalog.py)
+item_icons.zip
+item_icons.part
+blib2_item_icons.zip
+
 # Runtime lock file (bot PID)
 *.lock

@@ -29,6 +29,7 @@ from typing import Optional
 
 import chat_emoji
 import chat_text
+import item_catalog
 import lua_bridge
 import sftp_client
 
@@ -103,6 +104,12 @@ class ChatRelay(commands.Cog):
             print(f"[ChatRelay] Chat emojis ready ({n} uploaded).")
         except Exception as e:
             print(f"[ChatRelay] Chat emojis not uploaded, plain ones are used: {e}")
+        await self._refresh_items()
+
+    async def _refresh_items(self):
+        """The game's item names; the icon file is looked at with every new list."""
+        if await item_catalog.refresh():
+            self._icons_task = asyncio.create_task(item_catalog.fetch_icons())
 
     async def _mood_of(self, author: str) -> Optional[str]:
         """The player's mood (an emoji code) from BLib2 Admin's status file,
@@ -199,6 +206,9 @@ class ChatRelay(commands.Cog):
                     continue
 
                 if self.bot.features.is_enabled("chat_relay"):
+                    if "[item:" in message_text:
+                        await self._refresh_items()
+                        await item_catalog.ensure(self.bot, chat_text.items(message_text))
                     msg = chat_text.render(clean_author, message_text, await self._mood_of(clean_author))
                     try:
                         await channel.send(msg, allowed_mentions=_NO_MENTIONS)

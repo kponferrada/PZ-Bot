@@ -156,6 +156,22 @@ class SftpClient:
         except Exception as exc:
             raise SftpError(f"read_bytes({path}): {exc}") from exc
 
+    async def read_range(self, path: str, offset: int, size: int) -> bytes:
+        """At most `size` bytes from `offset`: a large file in pieces, each
+        within the operation timeout."""
+        await self._ensure()
+
+        async def _read():
+            async with self._sftp.open(path, "rb") as f:
+                return await f.read(size, offset)
+
+        try:
+            return await self._run(f"read_range({path})", _read())
+        except SftpError:
+            raise
+        except Exception as exc:
+            raise SftpError(f"read_range({path}): {exc}") from exc
+
     async def stat(self, path: str) -> tuple[int, int] | None:
         """Return (size, mtime) for `path`, or None if the file does not exist."""
         await self._ensure()

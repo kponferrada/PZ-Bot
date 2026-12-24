@@ -16,6 +16,7 @@ import unicodedata
 from typing import NamedTuple
 
 import chat_emoji
+import item_catalog
 
 MAX_MESSAGE = 2000           # Discord's limit on a message
 MAP_MAX = 30000              # ChatModel.MAP_MAX
@@ -28,6 +29,7 @@ class Word(NamedTuple):
     text: str                # the words, or the emoji's code
     glue: bool = False       # no space before it
     place: tuple[int, int] | None = None
+    item: str = ""           # the item's id
 
 
 # ---- the game's reading of a line (keep in step with ChatModel.lua) ----------
@@ -59,14 +61,6 @@ def _clean_name(raw: str | None) -> str | None:
     return s[:LINK_NAME_MAX].decode("utf-8", "ignore").strip(" ") or None
 
 
-def item_name(full: str) -> str:
-    """"Base.ChickenFoot" -> "Chicken Foot". The game's own names are not in
-    the chat log, so this is read from the item's id."""
-    s = full.split(".", 1)[-1].replace("_", " ").replace("-", " ")
-    s = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", s)
-    return re.sub(r" +", " ", s).strip() or full
-
-
 _ITEM_RE = re.compile(r"\[item:([^\]]+)\](.*)", re.DOTALL)
 _MAP_RE = re.compile(r"\[map:([0-9]+),([0-9]+)\](.*)", re.DOTALL)
 _MAP_URL_RE = re.compile(r"https?://map\.projectzomboid\.com/?[#?]([0-9]+)x([0-9]+)\S*")
@@ -86,7 +80,9 @@ def _link(word: str, names) -> tuple[Word, str] | None:
         if len(full) > 80 or not re.fullmatch(r"\w+\.[\w-]+", full, re.ASCII):
             return None
         own, given = names(full), _clean_name(raw)
-        return Word("item", f"{own} ({given})" if given and given != own else own), m.group(2)
+        if own is None:                  # not an item of this server
+            return None
+        return Word("item", f"{own} ({given})" if given and given != own else own, item=full), m.group(2)
     m = _MAP_RE.fullmatch(word)
     rest = m.group(3) if m else ""
     m = m or _MAP_URL_RE.fullmatch(word)
@@ -97,8 +93,8 @@ def _link(word: str, names) -> tuple[Word, str] | None:
     return None
 
 
-def words(text: str, names=item_name) -> list[Word]:
-    """ChatModel.words. names: item id -> its name."""
+def words(text: str, names=item_catalog.name) -> list[Word]:
+    """ChatModel.words. names: item id -> its name, None for no such item."""
     s = re.sub(r"(\[item:[^\]]+\])", r" \1 ", text)
     s = re.sub(r"(\[map:[0-9]+,[0-9]+\])", r" \1 ", s)
     s = re.sub(r"(\[sticker:\w+\])", r" \1 ", s, flags=re.ASCII)
@@ -114,6 +110,11 @@ def words(text: str, names=item_name) -> list[Word]:
             glue = bool(out) and out[-1].kind in ("item", "map", "emoji") and re.fullmatch(r"[,.!?;:)]+", w) is not None
             out.append(Word("text", w, glue))
     return out
+
+
+def items(text: str) -> list[str]:
+    """The ids of the items a game line links."""
+    return [w.item for w in words(plain(text)) if w.kind == "item"]
 
 
 # ---- Discord markdown --------------------------------------------------------
@@ -160,7 +161,8 @@ def _pieces(author: str, ws: list[Word], mood: str | None, plain_emoji: bool) ->
         if w.kind == "emoji":
             s = em(w.text)
         elif w.kind == "item":
-            s = f"**{_escape(w.text)}**"
+            icon = "" if plain_emoji else item_catalog.icon(w.item)     # before the name, as in game
+            s = f"{icon} **{_escape(w.text)}**".lstrip()
         elif w.kind == "map":
             s = f"[{w.text}](<{MAP_URL.format(x=w.place[0], y=w.place[1])}>)"
         else:
@@ -172,7 +174,7 @@ def _pieces(author: str, ws: list[Word], mood: str | None, plain_emoji: bool) ->
     return out
 
 
-def render(author: str, text: str, mood: str | None = None, names=item_name) -> str:
+def render(author: str, text: str, mood: str | None = None, names=item_catalog.name) -> str:
     """A game chat line as a Discord message: mood, name, words."""
     ws = words(plain(text), names)
     for plain_emoji in (False, True):
