@@ -27,6 +27,9 @@ whitelist_requests.csv
 rank_links-backup-*.json
 deaths.json
 season_state.json
+item_kits*.json
+item_grants*.json
+item_*.json.tmp
 archive/
 
 # Item icons: the game's and mods' own pictures, never commit (item_catalog.py)
