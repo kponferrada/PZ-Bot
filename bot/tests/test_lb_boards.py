@@ -175,7 +175,7 @@ def test_an_empty_store(empty):
     for board in lb_boards.BOARDS:
         for pid in ("today", "week", "season", "all"):
             panel = lb_boards.build_board(empty, board, pid, now=NOW)
-            assert panel.empty and not panel.rows and panel.as_of == ""
+            assert panel.empty == "No numbers from the server yet." and not panel.rows and panel.as_of == ""
 
 
 def test_figures():

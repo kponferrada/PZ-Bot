@@ -207,7 +207,7 @@ def _foot_height(panel: Panel) -> int:
 def _foot(panel: Panel, pen: Pen, height: int) -> None:
     if panel.note:
         pen.text(M, height - 64, panel.note, 22, DIM, max_w=W - 2 * M, style="Regular")
-    pages = f"Page {panel.page + 1} of {panel.pages}    " if panel.pages > 1 else ""
+    pages = f"Page {panel.page + 1} of {panel.pages}, " if panel.pages > 1 else ""
     right = pen.text(W - M, height - 28, f"{pages}Barangay Tales numbers", 22, DIM, "r", style="Regular")
     pen.text(M, height - 28, panel.as_of or "Nothing copied from the server yet", 22, AMBER if panel.old else DIM,
              max_w=int(W - 2 * M - right - 30), style="Regular")

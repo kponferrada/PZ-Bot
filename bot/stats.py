@@ -45,7 +45,6 @@ _KEYCAPS = ("4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "\
 
 _NOT_LINKED = ("Your Discord account is not linked to a player yet. Link it with `/linkme`, or look up a player with "
                "`/stats player:<name>`.")
-_NOTHING = "The bot has no leaderboard numbers yet. It copies them from the game server every two minutes."
 
 
 def _badge(position: int) -> str:

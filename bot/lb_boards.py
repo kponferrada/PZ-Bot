@@ -297,6 +297,8 @@ class Reader:
 
     def stamp(self, panel: Panel, live_ranking: bool = False) -> Panel:
         written = self.store.get("written")
+        if panel.empty and self.season is None:
+            panel.empty, panel.right = "No numbers from the server yet.", ""
         if live_ranking:
             written = self.view.get("at") or written
         if not written:
@@ -560,7 +562,7 @@ def alt_text(panel: Panel, limit: int = 256) -> str:
     """The picture's description: as many whole lines as fit."""
     out = ""
     for line in text_lines(panel):
-        more = f"{out}. {line}" if out else line
+        more = f"{out}{' ' if out.endswith(':') else '. '}{line}" if out else line
         if len(more) > limit:
             break
         out = more
