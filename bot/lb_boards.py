@@ -206,6 +206,7 @@ class Panel:
     page: int = 0
     unit: str = "n"
     login: str = ""
+    top: float = 0                   # the first place's figure, for the bars of the later pages
 
 
 def _faction_id(key: str) -> str:
@@ -386,6 +387,7 @@ def build_board(store: Store, board_id: str, period_id: str = "week", kind: str 
             "daysSurvived": "Right now", "deeds": "All time"}.get(board.id) or r.when(period)
     panel = Panel("board", title, left, page=page, pages=pages, unit=board.unit)
     panel.rows = [r.row(e, board, kind, mark) for e in entries[page * PAGE:(page + 1) * PAGE]]
+    panel.top = max((e[3] for e in entries), default=0)
     count = _count(len(entries), "player" if kind == PLAYERS else "faction")
     panel.right = count if board.state or period.kind != "days" else f"{_state_text(period)}, {count}"
     if waiting:
@@ -524,6 +526,7 @@ def build_winners(store: Store, week: str, now=None) -> Optional[Panel]:
         panel.sections.append((heading, [r.row(e, board, kind) for e in entries]))
     if not any(rows for _h, rows in panel.sections):
         return None
+    panel.as_of = periods.label("w" + week)
     return panel
 
 

@@ -14,7 +14,7 @@ import lb_store  # noqa: E402
 
 SAMPLES = Path(__file__).parent / "fixtures" / "leaderboards"
 WRITTEN = 1798182900                       # the sample index's writtenAt
-NOW = WRITTEN + 60                         # Friday 25 Dec 2026, 23:16 in UTC+8
+NOW = WRITTEN + 60                         # Friday 25 Dec 2026, 15:16 in UTC+8
 STEAM = "76561190000000001"
 
 
