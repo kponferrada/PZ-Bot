@@ -1,0 +1,14 @@
+{
+"format":1,"kind":"day","season":"w-1764547200000-4821","day":"2026-12-16","closed":true,
+"playerStats":["barangaytales2.quests","barangaytales2.reputation","barangaytales2.skills","deaths","distance","hoursSurvived","zombieKills"],
+"players":{
+"user:VeryLongLoginNameThatNeverSeemsToEnd":[6,593,0,2,3763.105,30.286,60],
+"user:a":[3,746,2,0,4190.417,36.938,218],
+"user:juan\\dela":[0,625,0,1,6273.379,2.6,138],
+"user:x_Dark Lord_x":[4,99,2,0,419.244,34.339,25],
+"user:\u00d1and\u00fa_99":[5,228,2,2,847.17,23.312,37]
+},
+"factionStats":[],
+"factions":{
+}
+}

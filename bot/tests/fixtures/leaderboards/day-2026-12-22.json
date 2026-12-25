@@ -1,0 +1,18 @@
+{
+"format":1,"kind":"day","season":"w-1764547200000-4821","day":"2026-12-22","closed":true,
+"playerStats":["barangaytales2.eventsWon","barangaytales2.quests","barangaytales2.reputation","barangaytales2.skills","bossKills","distance","driven","drivingSeconds","hoursSurvived","mutantKills","npc:Bandits","npc:Pulang Araw","npcHostile","npcKills","npcNeutral","playSeconds","sneakDistance","sprinterKills","zombieKills"],
+"players":{
+"steam:76561190000000001":[0,3,369,0,0,6756.606,18797.621,400,33.564,3,7,0,7,7,0,3993,213.907,5,0],
+"user:Tess":[0,0,249,1,0,1505.992,10012.096,1662,6.466,3,0,0,0,0,0,6871,149.123,5,201],
+"user:VeryLongLoginNameThatNeverSeemsToEnd":[1,5,50,1,1,2243.922,6312.027,1583,10.629,4,0,0,0,0,0,16803,112.005,6,325],
+"user:bob":[0,5,309,1,0,7981.759,9957.759,1794,28.133,5,7,2,7,9,2,7641,145.842,0,260],
+"user:juan\\dela":[0,1,671,1,1,4370.176,2546.226,967,36.476,5,3,2,3,5,2,18085,124.46,4,70],
+"user:tess":[1,0,770,1,0,3314.748,17745.029,1535,32.374,3,3,0,3,3,0,6683,261.185,8,163]
+},
+"factionStats":["barangaytales2.factionKills","barangaytales2.factionReputation"],
+"factions":{
+"faction:The Reds":[330,980],
+"faction:kapit":[201,249],
+"faction:ultimos":[325,50]
+}
+}

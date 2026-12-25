@@ -1,0 +1,22 @@
+{
+"format":1,"kind":"players","season":"w-1764547200000-4821",
+"players":{
+"steam:76561190000000001":{"login":"mang_kanor","name":"Kanor <b>Reyes</b>"},
+"user:@everyone":{"login":"@everyone","name":"**Bold** _Name_","faction":"Los \u00daltimos \ud83d\udd25"},
+"user:Ann":{"login":"Ann","name":"Ann Cruz","faction":"The Reds","weapon":{"item":"Base.Axe","name":"Axe","kills":33}},
+"user:Tess":{"login":"Tess","name":"Tess Lim","faction":"Kapit-Bahay","weapon":{"item":"SomeMod.Bolo","kills":81}},
+"user:VeryLongLoginNameThatNeverSeemsToEnd":{"login":"VeryLongLoginNameThatNeverSeemsToEnd","name":"Maximiliana Bartholomea Montgomery-Featherstonehaugh Dela Cruz","faction":"Los \u00daltimos \ud83d\udd25"},
+"user:a":{"login":"a","name":"A"},
+"user:bob":{"login":"bob","name":"Bob O'Neil","faction":"The Reds","weapon":{"item":"Base.BareHands","name":"Bare Hands","kills":2}},
+"user:juan\\dela":{"login":"juan\\dela","name":"Juan / Dela Cruz","faction":"The Reds"},
+"user:tess":{"login":"tess","name":"Tess Lim"},
+"user:x_Dark Lord_x":{"login":"x_Dark Lord_x","name":"Li \u5c0f\u660e","faction":"Kapit-Bahay"},
+"user:zed":{"login":"zed"},
+"user:\u00d1and\u00fa_99":{"login":"\u00d1and\u00fa_99","name":"Jos\u00e9 \"Pepe\" Pe\u00f1a","faction":"Kapit-Bahay"}
+},
+"factions":{
+"faction:The Reds":{"name":"The Reds"},
+"faction:kapit":{"name":"Kapit-Bahay"},
+"faction:ultimos":{"name":"Los \u00daltimos \ud83d\udd25"}
+}
+}

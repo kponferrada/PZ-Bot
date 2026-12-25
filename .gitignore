@@ -17,6 +17,8 @@ venv/
 # Runtime-generated data (not source)
 # ============================================================================
 *.db
+*.db-wal
+*.db-shm
 dashboard_assets.json
 status_card.png
 feature_state.json
