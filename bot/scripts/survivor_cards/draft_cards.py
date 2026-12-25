@@ -306,7 +306,7 @@ def memorial():
     s.text(222, 84, "BARANGAY TAMBAYAN", 46, INK, "s")
     s.text(222, 136, f"AS READ ON {STATION}, {ON_AIR}", 28, SOFT, gap=2)
     s.stroke(560, 176, 930, 104, (26, 24, 24), 5, 20)
-    s.text(1025, 230, "SA ALAALA NI", 60, CREAM, "t", "m", 8)
+    s.text(1025, 230, "IN LOVING MEMORY OF", 56, CREAM, "t", "m", 8)
     s.text(1025, 368, "BERTO REYES", 138, INK, "t", "m", max_w=890)
     s.hand(1025, 474, "24 days and 6 hours with us", 48, RED, 1.5, "m")
     x0, x1 = 590, 1470
@@ -347,7 +347,7 @@ def memorial():
         for k, col in ((1, (255, 170, 60)), (.5, (255, 240, 200))):
             top, low = base - tall - 10 - 46 * k, base - tall - 6
             c.d.polygon((x, top, x + 12 * k, low - 14 * k, x, low, x - 12 * k, low - 14 * k), fill=col)
-    c.stamp(1390, 138, ["PAALAM", "9TH LIFE"], 46, RED, 7)
+    c.stamp(1390, 138, ["FAREWELL", "9TH LIFE"], 46, RED, 7)
     c.nail(800, 52)
     c.sample(W - 44, H - 18)
     return c.im
@@ -385,7 +385,7 @@ def barangay_id():
     s.im.paste(mix(k, INK, .28), (0, 0, s.w, 132), s.im.getchannel("A").crop((0, 0, s.w, 132)))
     s.badge(34, 8, 122)
     s.text(184, 50, "BARANGAY TAMBAYAN", 50, CREAM, "t", gap=1)
-    s.text(184, 102, "RESIDENT'S CARD · KABANATA V", 29, mix(CREAM, k, .25), gap=3)
+    s.text(184, 102, "RESIDENT'S CARD · CHAPTER V", 29, mix(CREAM, k, .25), gap=3)
     s.text(1370, 50, "No. 0312-0147", 34, CREAM, "m", "r")
     s.text(1370, 100, "BLAZE", 36, CREAM, "t", "r", 3)
     # the holder: a print with the workshop behind them
@@ -426,7 +426,7 @@ def barangay_id():
         c.d.line((810 + dx * 14, 162, 810 + dx * 120, -10), fill=mix(k, INK, .5), width=24)
         c.d.line((810 + dx * 14, 162, 810 + dx * 120, -10), fill=mix(k, INK, .3), width=10)
     c.d.rounded_rectangle((776, 140, 844, 172), 8, fill=(150, 146, 138))
-    c.stamp(1290, 336, ["BAGONG TITULO", "NEW TITLE"], 34, RED, 8, 8)
+    c.stamp(1290, 336, ["NEW TITLE", "ON RECORD"], 36, RED, 8, 8)
     c.sample(W - 40, H - 14, size=20)
     return c.im
 
@@ -449,13 +449,13 @@ def resident():
     f = Sheet(paper(1640, 1240, 31, (176, 138, 88), 3, 1))
     c.lay(f.im, W / 2, H / 2 + 14, 0, .8)
     tab = Sheet(paper(420, 90, 33, (176, 138, 88), 3, 0))
-    tab.text(210, 40, "RESIDENTE No. 0147", 32, (70, 48, 26), "m", "m")
+    tab.text(210, 40, "RESIDENT No. 0147", 32, (70, 48, 26), "m", "m")
     c.lay(tab.im, 260, 40, 0, 0)
     s = Sheet(paper(1090, 1190, 41))
     s.ink(NAMEPLATE, 748, 48, 296)
     s.badge(40, 34, 140)
     s.text(204, 70, "RESIDENT'S RECORD", 50, INK, "s", max_w=520)
-    s.text(204, 122, "KABANATA V · 1 to 26 December", 29, SOFT)
+    s.text(204, 122, "CHAPTER V · 1 to 26 December", 29, SOFT)
     s.stroke(24, 190, 1040, 110, RED, 6, 20)
     s.text(66, 246, "INDAY CRUZ", 80, CREAM, "t", max_w=520)
     s.text(1010, 246, "Lumberjack · 3rd of 48", 38, CREAM, a="r")
@@ -535,17 +535,17 @@ def board():
     head.badge(40, 24, 206)
     head.ink(TOWER, 1350, 22, 150, .8)
     head.ink(HANDLINE, 1186, 34, 150, .8)
-    head.text(286, 66, "BARANGAY TAMBAYAN · KABANATA V", 36, INK, "s")
+    head.text(286, 66, "BARANGAY TAMBAYAN · CHAPTER V", 36, INK, "s")
     head.stroke(268, 104, 900, 128, RED, 3, 24)
-    head.text(312, 170, "SINO ANG NANGUNGUNA?", 72, CREAM, "t", gap=2, max_w=810)
+    head.text(312, 170, "WHO LEADS THE BARANGAY?", 72, CREAM, "t", gap=2, max_w=810)
     c.lay(head.im, W / 2, 158, .4)
     rng = random.Random(7)
     cols = (("PILLARS OF THE BARANGAY", "Reputation, this season", SPARK, 9, lambda v: f"{v:,} RP", 14210, "s1", -1.4),
             ("ZOMBIE PROBLEM? CALL", "Kills, this season", INFERNO, 0, lambda v: f"{v:,}", 41870, "s6", 1.1),
-            ("BUHAY PA RIN", "Longest life", FLAME, 5, lambda v: f"{v} days", 96, "s5", -.8),
-            ("LIBRE NAMAN DIYAN", "Fullest wallet", FUEL, 4, lambda v: f"${v:,}", 48250, "s4", 1.5),
+            ("STILL BREATHING", "Longest life", FLAME, 5, lambda v: f"{v} days", 96, "s5", -.8),
+            ("DRINKS ARE ON THEM", "Fullest wallet", FUEL, 4, lambda v: f"${v:,}", 48250, "s4", 1.5),
             ("BUSY THIS WEEK", "Kills, 7 days", (222, 118, 48), 6, lambda v: f"{v:,}", 3964, "s3", -1.2),
-            ("TULOG NA", "Time played", CINDER, 7, lambda v: f"{v:,} h", 402, "s2", .9))
+            ("GO TO SLEEP", "Time played", CINDER, 7, lambda v: f"{v:,} h", 402, "s2", .9))
     for i, (title, what, k, first, show, top, pic, turn) in enumerate(cols):
         s = Sheet(paper(500, 690, 70 + i, mix((219, 204, 177), k, .05)))
         s.stroke(18, 26, 464, 74, mix(k, INK, .1), i + 2, 14)
@@ -615,7 +615,7 @@ def treasury():
     s.text(71, 907, "...", 34, SOFT, "s", "m")
     s.stroke(24, 942, 758, 56, (240, 208, 92), 9, 10)
     s.text(71, 970, "22", 34, INK, "s", "m")
-    s.hand(126, 970, "Inday Cruz (ikaw)", 38, (34, 48, 92), .4, max_w=410)
+    s.hand(126, 970, "Inday Cruz (you)", 38, (34, 48, 92), .4, max_w=410)
     s.text(760, 970, dollars(v[21]), 38, INK, "m", "r")
     s.text(134, 1032, f"All {n} wallets", 34, INK, "s")
     s.text(760, 1032, dollars(total), 40, RED, "m", "r")
@@ -650,7 +650,7 @@ def treasury():
     back.paste(lie, (0, 0), lie)
     c.photo(back, 1254, 266, 620, 300, 1.6, caption="Aling Rosa, resting on the savings", seed=8, anchor=(.5, .2))
     lost = Sheet(paper(560, 170, 91, (236, 214, 120), 5, 0))
-    lost.text(28, 48, "NAWAWALA! LOST WALLETS", 42, RED, "t", gap=1)
+    lost.text(28, 48, "MISSING: LOST WALLETS", 42, RED, "t", gap=1)
     lost.text(28, 98, "11 still lie on the ground,", 32, INK, "s")
     lost.text(28, 138, "$2,740 in them. Finders?", 32, INK, "s")
     c.lay(lost.im, 1310, 1096, -2)
