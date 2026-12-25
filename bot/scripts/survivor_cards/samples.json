@@ -1,0 +1,395 @@
+{
+ "memorial": {
+  "shots": {
+   "portrait": "mem",
+   "prop": "w_axe"
+  },
+  "name": "Berto Reyes",
+  "hours": 582,
+  "died": "14 Sep 1993, 21:40",
+  "place": "Muldraugh",
+  "cause": "Bitten on the left arm, infected",
+  "work": "Carpenter",
+  "faction": "Sampaguita Street",
+  "kills": 1842,
+  "longer_than": 71,
+  "lives": 214,
+  "weapon": "Fire axe",
+  "weapon_kills": 1204,
+  "life": 9
+ },
+ "milestone": {
+  "shots": {
+   "face": "biker"
+  },
+  "name": "Mang Kanor",
+  "did": "put down 25,000 zombies",
+  "more": "mostly with a shotgun, 3,117 this life",
+  "title": "Horde Breaker"
+ },
+ "id": {
+  "shots": {
+   "figure": "stage"
+  },
+  "name": "Totoy Bakal",
+  "number": "0312-0147",
+  "season": "Chapter V",
+  "rank": 5,
+  "title": "The Craftsman",
+  "title_new": true,
+  "title_for": "made 250 things by hand",
+  "title_holders": 19,
+  "residents": 312,
+  "work": "Mechanic",
+  "days": 39,
+  "weapon": "Wrench",
+  "faction": "Sampaguita St.",
+  "also": "Road Warrior",
+  "kills": 4906,
+  "next": {
+   "title": "The Artisan",
+   "have": 612,
+   "need": 1000,
+   "unit": "made"
+  }
+ },
+ "resident": {
+  "shots": {
+   "figure": "rock",
+   "prop": "w_bat"
+  },
+  "name": "Inday Cruz",
+  "number": "0147",
+  "season": "Chapter V, 1 to 26 December",
+  "rank": 4,
+  "work": "Lumberjack",
+  "work_place": [
+   3,
+   48
+  ],
+  "kills_season": 12906,
+  "kills_week": 1208,
+  "kills_life": 4377,
+  "hours": 987,
+  "played": 124,
+  "deaths": 7,
+  "rp": 5140,
+  "places": {
+   "kills_season": 14,
+   "kills_week": 9,
+   "hours": 9,
+   "played": 10,
+   "rp": 9,
+   "wallet": 22
+  },
+  "skill_place": 17,
+  "residents": 312,
+  "skills": [
+   {
+    "name": "Fighting",
+    "place": 12,
+    "rows": [
+     [
+      "Long blunt",
+      9
+     ],
+     [
+      "Maintenance",
+      7
+     ],
+     [
+      "Axe",
+      5
+     ],
+     [
+      "Short blade",
+      2
+     ]
+    ]
+   },
+   {
+    "name": "Body",
+    "place": 18,
+    "rows": [
+     [
+      "Fitness",
+      8
+     ],
+     [
+      "Strength",
+      8
+     ],
+     [
+      "Sprinting",
+      6
+     ],
+     [
+      "Nimble",
+      5
+     ]
+    ]
+   },
+   {
+    "name": "Shooting",
+    "place": 41,
+    "rows": [
+     [
+      "Aiming",
+      6
+     ],
+     [
+      "Reloading",
+      5
+     ]
+    ]
+   },
+   {
+    "name": "Living off the land",
+    "place": 63,
+    "rows": [
+     [
+      "First aid",
+      4
+     ],
+     [
+      "Foraging",
+      4
+     ],
+     [
+      "Farming",
+      3
+     ]
+    ]
+   },
+   {
+    "name": "Making",
+    "place": 77,
+    "rows": [
+     [
+      "Carpentry",
+      5
+     ],
+     [
+      "Tailoring",
+      4
+     ],
+     [
+      "Mechanics",
+      2
+     ]
+    ]
+   }
+  ],
+  "good_traits": [
+   "Strong",
+   "Athletic",
+   "Fast learner",
+   "Outdoorsy",
+   "Baseball player"
+  ],
+  "bad_traits": [
+   "Smoker",
+   "Light eater",
+   "Short sighted"
+  ],
+  "faction": "Sampaguita Street",
+  "weapon": "Baseball bat",
+  "weapon_kills": 2418,
+  "standing": {
+   "name": "Respected",
+   "have": 5140,
+   "need": 7500,
+   "next": "Reliable"
+  },
+  "as_of": "26 Dec, 15:15"
+ },
+ "board": {
+  "shots": {
+   "rp": "s1",
+   "kills_season": "s6",
+   "days": "s5",
+   "wallet": "s4",
+   "kills_week": "s3",
+   "played": "s2"
+  },
+  "season": "Chapter V",
+  "as_of": "26 Dec 2026, 15:15",
+  "boards": {
+   "rp": {
+    "counted": 266,
+    "top": [
+     [
+      "Dodong",
+      14210
+     ],
+     [
+      "Ate Vi",
+      13307
+     ],
+     [
+      "Aling Rosa",
+      11074
+     ],
+     [
+      "Totoy Bakal",
+      9002
+     ],
+     [
+      "Kuya Jun",
+      7766
+     ],
+     [
+      "Lola Basyang",
+      6493
+     ]
+    ]
+   },
+   "kills_season": {
+    "counted": 265,
+    "top": [
+     [
+      "Mang Kanor",
+      41870
+     ],
+     [
+      "Kuya Jun",
+      33807
+     ],
+     [
+      "Pedro P.",
+      28167
+     ],
+     [
+      "Aling Rosa",
+      24886
+     ],
+     [
+      "Ate Vi",
+      20406
+     ],
+     [
+      "Neneng",
+      17608
+     ]
+    ]
+   },
+   "days": {
+    "counted": 250,
+    "top": [
+     [
+      "Kuya Jun",
+      96
+     ],
+     [
+      "Dodong",
+      85
+     ],
+     [
+      "Lola Basyang",
+      69
+     ],
+     [
+      "Aling Rosa",
+      56
+     ],
+     [
+      "Pedro P.",
+      47
+     ],
+     [
+      "Boy Tapang",
+      42
+     ]
+    ]
+   },
+   "wallet": {
+    "counted": 312
+   },
+   "kills_week": {
+    "counted": 201,
+    "top": [
+     [
+      "Neneng",
+      3964
+     ],
+     [
+      "Totoy Bakal",
+      3241
+     ],
+     [
+      "Mang Kanor",
+      2796
+     ],
+     [
+      "Ate Vi",
+      2554
+     ],
+     [
+      "Lola Basyang",
+      2101
+     ],
+     [
+      "Aling Rosa",
+      1835
+     ]
+    ]
+   },
+   "played": {
+    "counted": 289,
+    "top": [
+     [
+      "Boy Tapang",
+      402
+     ],
+     [
+      "Mang Kanor",
+      326
+     ],
+     [
+      "Pedro P.",
+      265
+     ],
+     [
+      "Kuya Jun",
+      223
+     ],
+     [
+      "Aling Rosa",
+      202
+     ],
+     [
+      "Lola Basyang",
+      164
+     ]
+    ]
+   }
+  }
+ },
+ "treasury": {
+  "shots": {
+   "resting": "lie"
+  },
+  "as_of": "26 Dec, 15:15",
+  "top": [
+   "Aling Rosa",
+   "Mang Kanor",
+   "Boy Tapang",
+   "Totoy Bakal",
+   "Ate Vi",
+   "Kuya Jun",
+   "Neneng",
+   "Pedro P.",
+   "Lola Basyang",
+   "Dodong"
+  ],
+  "me": {
+   "name": "Inday Cruz",
+   "place": 22
+  },
+  "net": 9310,
+  "lost": {
+   "wallets": 11,
+   "money": 2740
+  }
+ }
+}
