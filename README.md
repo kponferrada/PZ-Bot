@@ -45,7 +45,10 @@ on boot.
 | Scheduled restarts (UTC hours) | `restart_watch.py` | RCON | `scheduled_restarts` |
 | Restart notices (countdown, kick warning, deferral) | `restart_watch.py` | RCON | `restarts` |
 | Whitelist applications, approval (also links the requester's Discord account to the approved username, like `/linkme`), admin. An approved card has Change Username, Change Password, Check Status and Delete Account buttons | `whitelist.py`, `rank_sync.py` | RCON, SFTP (`db/pzserver.db` for the status) | `whitelist` |
-| `/stats` and `/leaderboard` | `stats.py`, `aegis_stats.py` | Aegis Panel (`3766508989`) | — |
+| Leaderboards as pictures with menus: `/leaderboard` (every leader, or one board for players or factions), `/stats` (a player card), [more below](#leaderboards) | `stats.py`, `lb_views.py`, `lb_draw.py`, `lb_boards.py`, `lb_periods.py` | BLib2 with *Leaderboards by date* and *Leaderboard files for the bot* on, Barangay Tales 2 | — |
+| The bot's copy of the leaderboards (`leaderboards.db`), a notice to staff when copying stops, `/leaderboardsync` | `lb_sync.py`, `lb_files.py`, `lb_store.py` | the same | — |
+| One "All boards" message that updates itself (`LEADERBOARD_CHANNEL_ID`) | `stats.py` | the same | `leaderboard_message` |
+| The winners of each closed week (`WEEKLY_WINNERS_CHANNEL_ID`) | `stats.py` | the same | `weekly_winners` |
 | `/rpleaderboard`: weekly RP standings (players and factions), fire ranks and the title each top-5 place earns | `weekly_rp.py`, `bt_progression.py` | Barangay Tales v2 (`BLib2/mods/barangaytales2/progression.json`) | — |
 | `/repboard`: top 5 survivors / factions drawn on the Reputation Ranking poster | `weekly_rp.py`, `rep_board.py`, `bt_progression.py` | Barangay Tales (same export) | — |
 | `/modlist`: every Workshop item as "Mod Name - <Workshop page>" in the server's order (names from the Workshop, or the item's mod.info when unlisted), a summary of Mods=/Map=, and the list as a text file (paste it into the workspace Mod Builder to make a Steam collection) | `jeeves_modmanager.py`, `server_config.py`, `mod_checker.py` | server `.ini`, Steam Workshop | — |
@@ -61,8 +64,8 @@ Toggle keys are switched at runtime with `/enable` and `/disable` and listed by
 Admin commands require the Discord role named by `DEFAULT_ROLE` (default `Admin`).
 `/help` (admin) prints the same list in Discord.
 
-**Everyone:** `/myrank`, `/onlineplayers`, `/linkme`, `/stats <username>`,
-`/leaderboard <kind>`, `/rpleaderboard [board] [limit]`, `/repboard [board] [period]`, `/features`, `/whitelist`.
+**Everyone:** `/myrank`, `/onlineplayers`, `/linkme`, `/stats [player] [period]`,
+`/leaderboard [board] [period] [show] [npc_group] [dates]`, `/rpleaderboard [board] [limit]`, `/repboard [board] [period]`, `/features`, `/whitelist`.
 
 **Admin:**
 
@@ -152,15 +155,15 @@ staff-only channel.
 
 ### Player panel and status card buttons
 
-The player buttons are **My rank**, **Online players**, **Link account**, **Player stats**,
-**Leaderboard**, **RP leaderboard**, **Rep board** and **Apply for whitelist**.
+The player buttons are **My rank**, **Online players**, **Link account**, **My card**, **Player stats**,
+**Leaderboards**, **RP leaderboard**, **Rep board** and **Apply for whitelist**.
 Each one runs the player command of the same name (`/myrank`, `/onlineplayers`, `/linkme`,
 `/stats`, `/leaderboard`, `/rpleaderboard`, `/repboard`, `/whitelist`). Commands
 that take options open a form first. Anyone in the server can use them, and
 every answer is private to the person who clicked, so nothing is posted into the
 channel.
 
-`/playerpanel` (admin) posts all eight as their own card into
+`/playerpanel` (admin) posts all nine as their own card into
 `PLAYER_PANEL_CHANNEL_ID` (or the channel it is run in); running it again
 replaces the earlier one.
 
@@ -280,11 +283,13 @@ So everyone applies for the whitelist again. Accounts added by hand on the serve
 stay.
 
 The bot's own settings stay: feature toggles, restart and mod-update state, the 24-hour player graph.
-Other data on the game server is not touched: characters (`players.db` in the save), Aegis stats (the death
-card's "server deaths" total), the Barangay Tales export. Wipe or reset those with the server.
+Other data on the game server is not touched: characters (`players.db` in the save), the Barangay Tales
+export. Wipe or reset those with the server. The leaderboards (`leaderboards.db`) keep every season: the reset only
+agrees to the next new season on the server, so the bot goes over to it by itself. The death card's total number is
+all-time and goes on.
 
 `season_state.json` keeps the current season and the list of archived ones (`/seasoninfo`). After a reset the
-bot no longer seeds known players from the server (Aegis, `db/<server>.db`), so last season's players are
+bot no longer seeds known players from the server (leaderboards, `db/<server>.db`), so last season's players are
 not counted as returning; a player is known from their first join this season.
 
 To restore a season, stop the bot and copy the files from its archive folder back into `bot/`.
@@ -340,6 +345,29 @@ Set `WHITELIST_ROLE_ID` to a role's ID and the bot keeps that role in step with 
 
 Change Username and Change Password keep the role. The admin's reply says what happened to the role (given, already had it, not in the server, …). The bot needs the **Manage Roles** permission, and its own role must sit above the whitelist role in Server Settings → Roles; otherwise Discord refuses and the reply says so. `0` (the default) turns this off.
 
+### Leaderboards
+
+`/leaderboard` posts a picture with the leader of every board. The menu under it opens one board; the buttons change the
+time (today, week, month, season, all time). One board shows ten places at a time, for players or factions, for a named
+time, a closed week of the Reputation ranking or your own dates. `/stats` posts a player card: every figure with its
+place, a graph by day, past lives and the last weeks; without a name it is your own card (`/linkme` first).
+
+- A click on a message in a channel answers only the one who clicked. **Show in channel** on that answer posts it for
+  everyone (once per 20 seconds a person). **Text** gives the same numbers as plain text.
+- Days are Philippine time (UTC+8), weeks start on Monday, as in the in-game Chronicle. Each picture says the exact
+  dates, "so far" or "final", and how old the numbers are.
+- This week's Reputation is Barangay Tales' own ranking, and a closed week is its final list; the bot adds up neither.
+  Deeds come from the same export. Everything else is BLib2's leaderboard store.
+- PvP victims, money, player keys and Steam IDs are never shown.
+- The bot copies the numbers over SFTP every two minutes into `bot/leaderboards.db`, so the panels also work while the
+  game server is off. Only files that changed are read, and each is checked by size and checksum.
+- On a new season or a restored backup the bot stops copying, tells staff once and keeps showing what it has.
+  `/leaderboardsync action:Continue` goes on; `/seasonreset` agrees to the next new season by itself. Old seasons stay.
+- With `LEADERBOARD_CHANNEL_ID` set, one message shows this week's leaders and is brought up to date every 10 minutes.
+  With `WEEKLY_WINNERS_CHANNEL_ID` (or that channel) set, the winners of a closed week are posted once.
+
+The death number on a death card is the deaths in the copied files plus the ones the bot logged after those files' time.
+
 ### Weekly RP leaderboard
 
 `/rpleaderboard [board] [limit]` (default 10 places, max 25) reads the export
@@ -350,7 +378,7 @@ players then factions; `board` shows only one of them. The players embed shows:
 - the title each top-5 place earns when the week ends (Monday 00:00 GMT+8): Legendary, Elite, Master, Veteran, Rising Survivor. Winners hold the title for the following week.
 - last week's winners and the titles they were actually granted.
 - each player's fire rank (the same stars BT's in-game leaderboard shows, see below).
-- the zombies each player killed this week and, from Barangay Tales 2 after 2.0.0, with their current character (the game's own counter, the number A-Life and Aegis Panel show): `🧟 12 this week (340 this character)`. An older export gives the week's kills only.
+- the zombies each player killed this week and, from Barangay Tales 2 after 2.0.0, with their current character (the game's own counter): `🧟 12 this week (340 this character)`. An older export gives the week's kills only.
 
 The factions embed shows the same for factions:
 this week's Faction Reputation standings with member counts, the faction title
@@ -431,7 +459,7 @@ the ladder rank too. `RANK_SOURCE=roles` restores the old role-based ranks.
 - **SFTP:** read and **write** on `Lua/` (bridge features), read on `Logs/`, `Server/`, `db/` and the Workshop folder. Without write access only the read-only features work (dashboard, tracking, roster).
 - **Mods:** install the ones for the features you want (see the Features table).
 - **Siege Night with Barangay Tales 2:** BT2 adds its own sections to the bridge's status file. After each siege night the bot posts a **Siege Night #NN Results** card (no ping): the top killers, who survived the whole night (from the start hour to dawn), who came late and stayed, and who died or left. The "tonight" notice carries the siege number. While a night is on, each poll (15 s) posts who fell or left since the last one (one card, no ping; anyone already out when the bot starts is not posted). `/siegestatus` adds, during a siege, everyone still standing with their kills and who died or left; and always the all-sieges leaderboard (top killers, most nights survived), the world's total zombie kills and the last siege. Without BT2 nothing changes.
-- **PZ 42.23 and newer** keep each mod's files in `Zomboid/mod_storage/<mod id>/` instead of `Lua/`. The bot reads each file where its mod keeps it (the mod's folder, else the old `Lua/` file, as the game does) and writes its command, chat and rank files into the mod's folder, where the mod reads them. `GAME_STORAGE=auto` (default) switches once `mod_storage/` exists on the server; set `GAME_STORAGE=mod_storage` on a 42.23 server and `lua` to pin the old layout. `SFTP_MOD_STORAGE_DIR` (default `{SFTP_ZOMBOID_ROOT}/mod_storage`); `MOD_STORAGE_IDS` changes an owner's mod id (WIP test server: `blib2=blib2-wip,blib2_admin=blib2-admin-wip`). Owners: BLib2 core (`blib2_discord_*`, `siege_night_*`, `BLib2/mods/...`), blib2-admin (`player-death-logging.log`), JeevesIntegration, JeevesDrops, JamiesCollapse, JamiesFortune, AP (`Aegis/Player/stats.txt`).
+- **PZ 42.23 and newer** keep each mod's files in `Zomboid/mod_storage/<mod id>/` instead of `Lua/`. The bot reads each file where its mod keeps it (the mod's folder, else the old `Lua/` file, as the game does) and writes its command, chat and rank files into the mod's folder, where the mod reads them. `GAME_STORAGE=auto` (default) switches once `mod_storage/` exists on the server; set `GAME_STORAGE=mod_storage` on a 42.23 server and `lua` to pin the old layout. `SFTP_MOD_STORAGE_DIR` (default `{SFTP_ZOMBOID_ROOT}/mod_storage`); `MOD_STORAGE_IDS` changes an owner's mod id (WIP test server: `blib2=blib2-wip,blib2_admin=blib2-admin-wip`). Owners: BLib2 core (`blib2_discord_*`, `siege_night_*`, `BLib2/mods/...`), blib2-admin (`player-death-logging.log`), JeevesIntegration, JeevesDrops, JamiesCollapse, JamiesFortune.
 - **BLib2 Admin's Discord bot bridge** (replaces Jeeve's Integration): blib2-admin with the setting *Discord bot bridge* on (default). It writes `Lua/blib2_discord_status.txt` (world, players with positions, item lookups, answers) and reads `blib2_discord_commands.txt`, `blib2_discord_chat.txt` and the bot's `blib2_discord_ranks.txt`. With `GAME_BRIDGE=auto` (default) the bot uses it while that status file is fresh and falls back to Jeeve's files otherwise; `GAME_BRIDGE=blib2` / `jeeves` pins one. The `/give*`, `/heal`, `/unstuck`, `/whisper`, `/finditem`, `/pending`, `/whereis` and `/gameplayers` commands need it; every one is checked on the server and kept in BLib2's staff log under the Discord name. In game the alert sounds are the game's own (6; Jeeve's 7-11 map onto them) and the restart / kick countdown lines play them by themselves.
 - **Group grants and kits** (`/give`, `/givekit`, `/kits`; needs a blib2-admin with item grants, the bot says so when the server's is older): one private form picks everyone online, a faction or players by name, shows the list, and gives to exactly that list. The public card names who received it and who did not, and why. Every grant has an id the server remembers, so a timeout or a restart never pays twice; a player without an answer is shown as not known and the card settles by itself (it asks for up to 6 hours). A kit is a name and up to 25 kinds of item, given as one package. Kits are kept in `bot/item_kits.json` (back it up), and the server gets a copy so staff can give one in the game (Staff Console > Rewards > Give a kit); players never see them. The kits made in the game are listed too, to preview and give. An optional announcement shows a card and a chat line in the game. `/disable item_grants` turns it all off.
 - **Siege Night:** BLib Admin's Siege Night bot bridge replaces the `siege-night-bridge` mod; turn that mod off (while it is on, BLib's bridge stays off). `/siegestart`, `/siegestop` and `/siegeschedule` then show the server's answer: done, or why not (a siege already running, nobody online, a past day, ...). Each command is checked on the server and kept in BLib's staff log under the Discord name.
@@ -503,6 +531,9 @@ feature is off.
 | `STATUS_NOTICE_CHANNEL_IDS` + `STATUS_NOTICE_ROLE_ID` | extra channels (comma-separated) for the one-line down / back-up notice; empty = off |
 | `JOIN_LEAVE_CHANNEL_ID` | join / leave banners |
 | `DEATH_LOGS_CHANNEL_ID` | death cards |
+| `LEADERBOARD_CHANNEL_ID` | the leaderboard message that updates itself (0 = off) |
+| `WEEKLY_WINNERS_CHANNEL_ID` | the weekly winners (0 = the channel above) |
+| `LEADERBOARD_STAFF_CHANNEL_ID` | notice that copying the leaderboards stopped (0 = `ADMIN_PANEL_CHANNEL_ID`) |
 | `AIRDROP_CHANNEL_ID` / `AIRDROP_ROLE_ID` | drops and supply events; the role is pinged on drop errors (a personal drop pings its linked player instead) |
 | `EVENT_PING_ROLE_ID` | the "Event Pings" role: pinged for supply drop events (0 = `AIRDROP_ROLE_ID`) and Siege Night notices (0 = `SIEGE_ROLE_ID`) |
 | `SIEGE_CHANNEL_ID` / `SIEGE_ROLE_ID` | Siege Night (the role only when `EVENT_PING_ROLE_ID` is 0) |
