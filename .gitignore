@@ -27,7 +27,15 @@ whitelist_requests.csv
 rank_links-backup-*.json
 deaths.json
 season_state.json
+item_kits*.json
+item_grants*.json
+item_*.json.tmp
 archive/
+
+# Item icons: the game's and mods' own pictures, never commit (item_catalog.py)
+item_icons.zip
+item_icons.part
+blib2_item_icons.zip
 
 # Runtime lock file (bot PID)
 *.lock

@@ -33,7 +33,10 @@ _COMMANDS: dict[str, list[tuple[str, str]]] = {
     ],
     "🎒 In game (BLib2 Admin bridge)": [
         ("/giveitem <player> <item> [count] [offline]", "Give items; offline holds them for the next login. [admin]"),
-        ("/finditem <query>", "Search item ids for /giveitem. [admin]"),
+        ("/give <item> [count] [faction]", "Give an item to everyone online, a faction or picked players, with a public result card. [admin]"),
+        ("/givekit <kit> [faction]", "Give a kit, as one package each, to a group of players. [admin]"),
+        ("/kits", "List, make, edit, preview and delete kits. [admin]"),
+        ("/finditem <query>", "Search item ids for /give and /giveitem. [admin]"),
         ("/givexp <player> <perk> <amount> [offline]", "Give skill XP. [admin]"),
         ("/givetokens <player> <amount> [offline]", "Give wallet tokens (needs a wallet mod). [admin]"),
         ("/pending <player>", "Items / XP / tokens still waiting for a player. [admin]"),

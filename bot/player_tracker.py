@@ -12,8 +12,10 @@ Log file detection:
   - Handles log rotation (a new file each server session)
 
 Trigger lines:
-  "<STEAMID> \"Name\" attempting to join."       -> first-time Discord welcome
-  "<STEAMID> \"Name\" fully connected (x,y,z)."  -> Discord welcome / welcome-back
+  "<ID> \"Name\" attempting to join."            -> first-time Discord welcome
+  "<ID> \"Name\" fully connected (x,y,z)."       -> Discord welcome / welcome-back
+  "<ID> \"Name\" disconnected player (x,y,z)."   -> Discord leave
+  (<ID> = the SteamID, or the player's IP on a server without Steam)
   (death line)                                    -> death notification (see _DEATH_RE)
 
 IMPORTANT: the exact death log line varies by PZ build and may not live in
@@ -158,15 +160,18 @@ def _extract_usernames(data: bytes) -> set:
 
 # ---- log-line regexes --------------------------------------------------------
 
-# SteamID is `<id>` for normal players, but split-screen / co-op players log it
-# as `<id>(owner=<owner_id>)` — e.g. `76561199011437682(owner=76561198376972844)`.
-# The optional `(?:\(owner=\d+\))?` lets those names be caught too, otherwise a
-# split-screen player would join/leave with no notification at all.
-_ATTEMPTING_RE = re.compile(r'^\[\S+\s+\S+\]\s+\d+(?:\(owner=\d+\))?\s+"(.+?)"\s+attempting to join\.')
-_CONNECTED_RE = re.compile(r'^\[\S+\s+\S+\]\s+\d+(?:\(owner=\d+\))?\s+"(.+?)"\s+fully connected \(')
+# The token before the name is the connection's IDStr (game jar 42.22,
+# LoginPacket). In Steam mode it is the SteamID, or `<id>(owner=<owner_id>)` for
+# a split-screen / co-op player. Without Steam (a `-nosteam` server, which a
+# wipe or reinstall can leave behind) it is the player's IP, e.g. `127.0.0.1`.
+# Accept any token: a digits-only pattern silently dropped every join and leave
+# on a non-Steam server.
+_ID = r'\S+'
+_ATTEMPTING_RE = re.compile(r'^\[\S+\s+\S+\]\s+' + _ID + r'\s+"(.+?)"\s+attempting to join\.')
+_CONNECTED_RE = re.compile(r'^\[\S+\s+\S+\]\s+' + _ID + r'\s+"(.+?)"\s+fully connected \(')
 
-# Leave: <STEAMID> "Name" disconnected. — verify exact wording against your live log if needed.
-_DISCONNECTED_RE = re.compile(r'^\[\S+\s+\S+\]\s+\d+(?:\(owner=\d+\))?\s+"(.+?)"\s+(?:disconnected|left the game|timed out)')
+# Leave: `<ID> "Name" disconnected player (x,y,z).` (42.22).
+_DISCONNECTED_RE = re.compile(r'^\[\S+\s+\S+\]\s+' + _ID + r'\s+"(.+?)"\s+(?:disconnected|left the game|timed out)')
 
 # PZ Build 42 logs a death to `_user.txt` as:
 #   [date time] user <Name> died at (x, y, z) (non pvp|pvp)

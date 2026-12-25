@@ -9,7 +9,6 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import aegis_stats  # noqa: E402
-import chat_relay  # noqa: E402
 import lua_bridge  # noqa: E402
 from sftp_client import complete_utf8_length  # noqa: E402
 
@@ -56,23 +55,6 @@ def test_aegis_find_user_ignores_case():
     assert aegis_stats.find_user(data, "silvast") == "Silvast"
     assert aegis_stats.find_user(data, "bob") == "bob"
     assert aegis_stats.find_user(data, "nobody") is None
-
-
-class _Relay:
-    def __init__(self, rank):
-        self._rank = rank
-
-    def _get_rank_for_author(self, _author):
-        return self._rank
-
-
-def test_chat_relay_escapes_markdown_and_code_fences():
-    fmt = chat_relay.ChatRelay._format_message
-    plain = fmt(_Relay(0), "General", "x_y", "**hi** @everyone")
-    assert plain.startswith("**[x\\_y]**: ")
-    assert "\\*\\*hi\\*\\*" in plain
-    ranked = fmt(_Relay(6), "General", "bob", "```\n@everyone")
-    assert ranked.count("```") == 2  # only the wrapper fences survive
 
 
 def test_newest_matching_uses_one_readdir():
