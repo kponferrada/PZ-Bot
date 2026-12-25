@@ -12,3 +12,4 @@
 
 # BLib2 names their size and checksum in index.json: byte for byte
 bot/tests/fixtures/leaderboards/*.json -text
+bot/tests/fixtures/leaderboards_real/*.json -text
