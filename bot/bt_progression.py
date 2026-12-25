@@ -39,6 +39,7 @@ Config (see config.env.example):
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from typing import Optional
@@ -123,13 +124,32 @@ def slim(data: dict) -> dict:
         section = data.get(key)
         if isinstance(section, dict):
             out[key] = {k: pick(v, keys) for k, v in section.items()}
+            defs = _definition_ids(data, "personal" if key == "players" else "faction")
+            for k, v in section.items():
+                if isinstance(v, dict):
+                    out[key][k]["deeds"] = _deeds(v.get("achievements"), defs)
     return out
+
+
+def _definition_ids(data: dict, kind: str) -> set:
+    defs = data.get("achievementDefinitions")
+    rows = _as_list(defs.get(kind)) if isinstance(defs, dict) else []
+    return {str(d["id"]) for d in rows if isinstance(d, dict) and d.get("id")}
+
+
+def _deeds(achievements, defs: set) -> int:
+    """Achievements done that still exist, as BT2's Hall of Deeds counts them (Deeds.lua, countAch)."""
+    if not isinstance(achievements, dict):
+        return 0
+    return sum(1 for aid, a in achievements.items()
+               if isinstance(a, dict) and a.get("completed") is True and str(aid) in defs)
 
 
 async def _read_json(path: str) -> Optional[dict]:
     try:
         text = await sftp_client.get().read_text(path)
-        data = json.loads(text)
+        # A few MB of JSON: parsed off the event loop, and only the slim copy comes back.
+        return await asyncio.to_thread(_parse, text)
     except sftp_client.SftpError as e:
         print(f"[BTProgression] read failed ({path}): {e}")
         return None
@@ -137,6 +157,10 @@ async def _read_json(path: str) -> Optional[dict]:
         # A read that races the mod's write can see a half-written file.
         print(f"[BTProgression] bad JSON in {path}: {e}")
         return None
+
+
+def _parse(text: str) -> Optional[dict]:
+    data = json.loads(text)
     return slim(data) if isinstance(data, dict) else None
 
 
@@ -393,6 +417,36 @@ def weekly_leaderboard(data: dict, limit: Optional[int] = None) -> dict:
         "rows": rows,
         "lastWeek": last_week,
         "factions": faction_leaderboard(data, limit),
+    }
+
+
+def leaderboard_view(data: dict) -> dict:
+    """What the leaderboard panels take from the export: this week's ranking as BT2 decided it, and the Deeds.
+
+      {"at": epoch seconds, "week": "2026-W52",
+       "players":  [[player, displayName, rp], ...]       BT2's order (every active player, also 0 or below)
+       "factions": [[faction id, name, rp], ...]          BT2's order (weekly RP other than 0)
+       "deeds":    {"p": [[player, n], ...], "f": [[faction id, n], ...]}   n > 0, in the Hall of Deeds' order
+       "members":  {faction id: how many}, "names": {faction id: name}}
+
+    Small enough to keep in leaderboards.db, so the panels work while the game server is off."""
+    board = weekly_leaderboard(data)
+    players = data.get("players") if isinstance(data.get("players"), dict) else {}
+    factions = data.get("factions") if isinstance(data.get("factions"), dict) else {}
+
+    def deeds(section):
+        rows = [(str(k), _int(v.get("deeds")), _int(v.get("rep"))) for k, v in section.items() if isinstance(v, dict)]
+        rows = [r for r in rows if r[1] > 0]
+        rows.sort(key=lambda r: (-r[1], -r[2], r[0]))      # Deeds.lua ORDER.ach
+        return [[k, n] for k, n, _rep in rows]
+
+    return {
+        "at": board["generatedAt"], "week": board["weekId"],
+        "players": [[r["player"], r["displayName"], r["rp"]] for r in board["rows"]],
+        "factions": [[r["faction"], r["name"], r["rp"]] for r in board["factions"]["rows"]],
+        "deeds": {"p": deeds(players), "f": deeds(factions)},
+        "members": {str(k): len(_as_list(v.get("members"))) for k, v in factions.items() if isinstance(v, dict)},
+        "names": {str(k): str(v.get("name") or "") for k, v in factions.items() if isinstance(v, dict)},
     }
 
 
