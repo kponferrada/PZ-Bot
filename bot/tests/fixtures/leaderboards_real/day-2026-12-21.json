@@ -1,0 +1,18 @@
+{
+"format":1,"kind":"day","season":"96c19a009370b3a7ee2f560050c0ab78","day":"2026-12-21","closed":true,
+"playerStats":["barangaytales2.quests","barangaytales2.reputation","deaths","distance","driven","hoursSurvived","npc:Pulang Araw","npcHostile","npcKills","playSeconds","sprinterKills","zombieKills"],
+"players":{
+"steam:76561190000000001":[4,54,0,7065.831,802,38.266,0,0,0,5757,2,182],
+"user:Ann":[5,896,2,311.395,811,6.658,0,0,0,17511,3,154],
+"user:Tess":[5,132,2,604.68,7314,24.256,4,4,4,6291,4,167],
+"user:VeryLongLoginNameThatNeverSeemsToEnd":[0,794,0,3605.409,72,26.357,4,4,4,11674,7,168],
+"user:bob":[1,637,0,7722.091,3790,7.87,0,0,0,8107,5,180],
+"user:tess":[6,606,1,1997.208,13767,35.981,4,4,4,7905,3,213],
+"user:x_Dark Lord_x":[4,611,0,2317.052,16759,33.71,0,0,0,7646,5,236],
+"user:zed":[6,423,2,7205.326,707,19.919,2,2,2,2154,1,27],
+"user:\u00d1and\u00fa_99":[3,728,0,7391.709,9196,18.542,2,2,2,1111,5,221]
+},
+"factionStats":[],
+"factions":{
+}
+}

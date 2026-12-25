@@ -1,0 +1,41 @@
+{
+"format":1,"kind":"lives","season":"96c19a009370b3a7ee2f560050c0ab78",
+"players":{
+"steam:76561190000000001":[
+{"name":"Kanor <b>Reyes</b>","died":1797912005000,"days":35.604,"kills":482,"weapon":{"item":"Base.Axe","name":"Axe","kills":132}}
+],
+"user:@everyone":[
+{"name":"**Bold** _Name_","died":1797998406000,"days":12.742,"kills":703},
+{"name":"**Bold** _Name_","died":1797912006000,"days":27.667,"kills":103,"weapon":{"item":"Base.Axe","name":"Axe","kills":73}}
+],
+"user:Ann":[
+{"name":"Ann Cruz","died":1797912001000,"days":11.85,"kills":225,"weapon":{"item":"Base.Axe","name":"Axe","kills":40}}
+],
+"user:Tess":[
+{"name":"Tess Lim","died":1797998410000,"days":18.8,"kills":842},
+{"name":"Tess Lim","died":1797912010000,"days":11.625,"kills":317,"weapon":{"item":"Base.Axe","name":"Axe","kills":227}}
+],
+"user:a":[
+{"name":"A","died":1798084807000,"days":24.129,"kills":799,"weapon":{"item":"Base.Axe","name":"Axe","kills":204}},
+{"name":"A","died":1797998407000,"days":12.921,"kills":435},
+{"name":"A","died":1797912007000,"days":16.125,"kills":534,"weapon":{"item":"Base.Axe","name":"Axe","kills":159}}
+],
+"user:bob":[
+{"name":"Bob O'Neil","died":1797998402000,"days":12.487,"kills":308},
+{"name":"Bob O'Neil","died":1797912002000,"days":31.308,"kills":475,"weapon":{"item":"Base.Axe","name":"Axe","kills":30}}
+],
+"user:juan\\dela":[
+{"name":"Juan / Dela Cruz","died":1797912009000,"days":34.758,"kills":749,"weapon":{"item":"Base.Axe","name":"Axe","kills":10}}
+],
+"user:tess":[
+{"name":"Tess Lim","died":1798084811000,"days":20.142,"kills":484,"weapon":{"item":"Base.Axe","name":"Axe","kills":268}},
+{"name":"Tess Lim","died":1797998411000,"days":8.658,"kills":601},
+{"name":"Tess Lim","died":1797912011000,"days":9.396,"kills":442,"weapon":{"item":"Base.Axe","name":"Axe","kills":232}}
+],
+"user:\u00d1and\u00fa_99":[
+{"name":"Jos\u00e9 \"Pepe\" Pe\u00f1a","died":1798084803000,"days":24.446,"kills":418,"weapon":{"item":"Base.Axe","name":"Axe","kills":5}},
+{"name":"Jos\u00e9 \"Pepe\" Pe\u00f1a","died":1797998403000,"days":34.396,"kills":51},
+{"name":"Jos\u00e9 \"Pepe\" Pe\u00f1a","died":1797912003000,"days":13.925,"kills":523,"weapon":{"item":"Base.Axe","name":"Axe","kills":273}}
+]
+}
+}

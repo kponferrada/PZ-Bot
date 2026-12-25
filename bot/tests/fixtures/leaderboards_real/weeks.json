@@ -1,0 +1,32 @@
+{
+"format":1,"kind":"weeks","season":"96c19a009370b3a7ee2f560050c0ab78",
+"boards":{
+"barangaytales2.factions":{"of":"factions","weeks":{
+"2026-W52":{"revision":2,"from":"2026-12-21","to":"2026-12-27","rows":[
+{"place":1,"key":"faction:kapit","value":8500,"name":"Kapit-Bahay"},
+{"place":2,"key":"faction:reds","value":7200,"name":"The Reds"},
+{"place":3,"key":"faction:ultimos","value":6300,"name":"Los \u00daltimos \ud83d\udd25"}
+]}
+}},
+"barangaytales2.reputation":{"of":"players","weeks":{
+"2026-W51":{"revision":1,"from":"2026-12-14","to":"2026-12-20","rows":[
+{"place":1,"key":"user:Ann","value":3816,"name":"Ann","title":"Alamat ng Barangay"},
+{"place":2,"key":"user:bob","value":3566,"name":"bob","title":"Bayani ng Barangay"},
+{"place":3,"key":"user:\u00d1and\u00fa_99","value":3316,"name":"\u00d1and\u00fa_99","title":"Tanod ng Barangay"},
+{"place":4,"key":"user:x_Dark Lord_x","value":3066,"name":"x_Dark Lord_x"},
+{"place":5,"key":"steam:76561190000000001","value":2816,"name":"mang_kanor"},
+{"place":6,"key":"user:@everyone","value":2566,"name":"@everyone"},
+{"place":7,"key":"user:a","value":2316,"name":"a"},
+{"place":8,"key":"user:VeryLongLoginNameThatNeverSeemsToEnd","value":2066,"name":"VeryLongLoginNameThatNeverSeemsToEnd"},
+{"place":9,"key":"user:juan\\dela","value":1816,"name":"juan\\dela"},
+{"place":10,"key":"user:Tess","value":1566,"name":"Tess"},
+{"place":11,"key":"user:tess","value":1316,"name":"tess"},
+{"place":12,"key":"user:zed","value":1066,"name":"zed"}
+]},
+"2026-W52":{"revision":1,"from":"2026-12-21","to":"2026-12-27","rows":[
+{"place":2,"key":"user:bob","value":3566,"name":"bob","title":"Bayani ng Barangay"},
+{"place":5,"key":"steam:76561190000000001","value":2816,"name":"mang_kanor"}
+]}
+}}
+}
+}
