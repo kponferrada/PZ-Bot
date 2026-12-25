@@ -334,6 +334,14 @@ class Store:
                           "who = ? ORDER BY n LIMIT ?", (season[1], who, limit)) if season else []
         return [dict(zip(("name", "died", "days", "kills", "weapon", "weapon_kills"), r)) for r in rows]
 
+    def shorter_lives(self, days: float) -> tuple:
+        """(how many past characters of this season lived a shorter time, how many are known)."""
+        season = self.season()
+        if season is None:
+            return 0, 0
+        return self._rows("SELECT COALESCE(SUM(days < ?), 0), COUNT(*) FROM lives WHERE season = ? AND days IS NOT NULL",
+                          (days, season[1]))[0]
+
 
 class _Write:
     """One transaction; inside another one it is part of that one."""

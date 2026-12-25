@@ -75,7 +75,11 @@ _COMMANDS: dict[str, list[tuple[str, str]]] = {
     ],
     "📊 Stats & Leaderboards": [
         ("/leaderboard [board] [period]", "The leader of every board, or one board: players or factions, today to all time, a past week or your own dates."),
-        ("/stats [player] [period]", "A player card: every figure with its place, a graph by day, past lives and last weeks. Empty = your own card."),
+        ("/stats [player] [period]", "A player's record: figures with places, skills and traits. Your own is shown only to you. With a period: the graph by day."),
+        ("/whoami [player]", "The barangay ID: the title a player wears, how many have it, and the next one."),
+        ("/scoreboard", "The notice board: the season's leaders on six boards."),
+        ("/economy", "The treasury: the fullest wallets and where the money is (needs BLib2 Economy's file)."),
+        ("/studio", "The survivor studio: dress and pose a survivor, and share the picture."),
         ("/leaderboardsync [action]", "The bot's copy of the leaderboards: how fresh it is, or Continue after a new season or a restored backup. [admin]"),
         ("/rpleaderboard [board] [limit]", "Barangay Tales weekly RP leaderboard (players and factions) + the title each top-5 place earns."),
         ("/repboard [board] [period]", "Barangay Tales reputation board poster: top 5 survivors and/or factions: this week, last week's winners or all time."),

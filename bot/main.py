@@ -169,6 +169,17 @@ class Config:
         # Staff notice when copying the leaderboards stopped (0 = ADMIN_PANEL_CHANNEL_ID):
         self.LEADERBOARD_STAFF_CHANNEL_ID = _env_int("LEADERBOARD_STAFF_CHANNEL_ID", 0)
 
+        # Survivor cards (survivors.py). The milestones' channel (0 = DISCORD_CHANNEL_ID):
+        self.MILESTONE_CHANNEL_ID = _env_int("MILESTONE_CHANNEL_ID", 0)
+        # The private copy of the game's and mods' art, ";" between folders (empty = Discord pictures):
+        self.SURVIVOR_ART_DIRS = _env("SURVIVOR_ART_DIRS", "")
+        # Survivor studio in Discord (survivor_web.py). Port 0 = off.
+        self.STUDIO_PORT = _env_int("STUDIO_PORT", 0)
+        self.STUDIO_BIND = _env("STUDIO_BIND", "127.0.0.1")
+        self.STUDIO_PUBLIC_URL = _env("STUDIO_PUBLIC_URL", "")
+        self.STUDIO_ACTIVITY = _env("STUDIO_ACTIVITY", "false").strip().lower() in ("1", "true", "yes", "on")
+        self.DISCORD_CLIENT_SECRET = _env("DISCORD_CLIENT_SECRET", "")
+
         # Barangay Tales progression export (weekly RP leaderboard, ladder ranks).
         # Defaults to BT2's {SFTP_LUA_DIR}/BLib2/mods/barangaytales2/progression.json
         # (bt_progression.export_path).
@@ -416,7 +427,7 @@ class PZBot(commands.Bot):
 
         for ext in ("lb_sync", "player_tracker", "death_log", "rank_sync", "chat_relay", "siege_night",
                     "jeeves_drops", "jamies_fortune", "jamies_collapse", "jeeves_modmanager", "server_status",
-                    "restart_watch", "feature_controls", "whitelist", "stats", "weekly_rp", "cleanup",
+                    "restart_watch", "feature_controls", "whitelist", "stats", "survivors", "survivor_web", "weekly_rp", "cleanup",
                     "help", "admin_panel", "player_panel", "season", "game_admin",
                     "item_grants"):
             try:

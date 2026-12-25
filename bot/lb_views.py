@@ -31,7 +31,8 @@ _NO_TIME = ("daysSurvived", "deeds")   # boards that only know "now"
 
 @dataclass(frozen=True)
 class State:
-    """Which panel: view a (all boards), b (one board), c (card), l (past lives), w (last weeks), v (winners)."""
+    """Which panel: view a (all boards), b (one board), c (card), r (the resident's record: the same player as a
+    drawn sheet, by survivors.py), l (past lives), w (last weeks), v (winners)."""
     view: str
     period: str = "week"
     board: str = "reputation"          # on a card: the graph's figure; for the winners: nothing
@@ -46,7 +47,7 @@ class State:
     def parse(cls, text: str) -> "State":
         """ValueError for anything the bot did not write."""
         view, period, board, kind, who, page = text.split("|")
-        if view not in "abclwv" or len(view) != 1 or kind not in (PLAYERS, FACTIONS):
+        if view not in "abclwvr" or len(view) != 1 or kind not in (PLAYERS, FACTIONS):
             raise ValueError("not a leaderboard panel")
         return cls(view, period, board, kind, int(who), int(page))
 
@@ -65,7 +66,7 @@ def make_panel(store: Store, state: State, now=None) -> Optional[Panel]:
         return lb_boards.build_all(store, state.period, state.page, now)
     if state.view == "b":
         return lb_boards.build_board(store, state.board, state.period, state.kind, state.page, state.who or None, now)
-    if state.view == "c":
+    if state.view in "cr":                 # the record's own texts are the same player's card
         return lb_boards.build_card(store, state.who, state.period, state.board, state.page, now)
     if state.view == "l":
         return lb_boards.build_lives(store, state.who, now)
@@ -152,7 +153,7 @@ class _Buttons:
         return [discord.ui.ActionRow(*row) for row in self.rows if row]
 
 
-def _controls(state: State, panel: Panel, private: bool, choices: tuple) -> list:
+def _controls(state: State, panel: Panel, private: bool, choices: tuple, own: bool = False) -> list:
     b, menus, (weeks, groups) = _Buttons(), [], choices
     if state.view == "a":
         menus.append(_board_menu(state, ""))
@@ -187,7 +188,17 @@ def _controls(state: State, panel: Panel, private: bool, choices: tuple) -> list
         other = 1 - panel.page
         b.go("More figures" if other else "First figures", replace(state, page=other))
         b.line()
+        b.go("Record", replace(state, view="r", page=0))
         b.go("All boards", State("a"))
+    elif state.view == "r":
+        b.go("Figures and graph", replace(state, view="c"))
+        b.go("Past lives", replace(state, view="l"))
+        b.go("Last weeks", replace(state, view="w"))
+        b.go("All boards", State("a"))
+        b.line()
+        if own:
+            b.rows[-1].append(discord.ui.Button(label="Let others see my skills and wallet, or stop it", style=GREY,
+                                                custom_id="sv:share"))
     elif state.view in "lw":
         b.go("Back to the card", replace(state, view="c"))
         b.go("Last weeks" if state.view == "l" else "Past lives", replace(state, view="w" if state.view == "l" else "l"))
@@ -204,7 +215,7 @@ def menu_choices(store: Store, state: State) -> tuple:
 
 
 def build_view(state: State, panel: Panel, picture: str, private: bool, choices: tuple,
-               line: str = "") -> discord.ui.LayoutView:
+               line: str = "", alt: str = "", own: bool = False) -> discord.ui.LayoutView:
     """The message: the picture (an attachment called `picture`), then its menus and buttons.
 
     The view is stopped at once: discord.py then does not keep it, and the clicks come to `stats.py` alone.
@@ -213,8 +224,8 @@ def build_view(state: State, panel: Panel, picture: str, private: bool, choices:
     if line:
         view.add_item(discord.ui.TextDisplay(line))
     view.add_item(discord.ui.MediaGallery(discord.MediaGalleryItem(
-        f"attachment://{picture}", description=lb_boards.alt_text(panel))))
-    for row in _controls(state, panel, private, choices):
+        f"attachment://{picture}", description=(alt or lb_boards.alt_text(panel))[:256])))
+    for row in _controls(state, panel, private, choices, own):
         view.add_item(row)
     view.stop()
     return view

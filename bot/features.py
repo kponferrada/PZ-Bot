@@ -32,6 +32,11 @@ FEATURES = {
     "whitelist": "Whitelist application notifications",
     "leaderboard_message": "Leaderboard message that updates itself",
     "weekly_winners": "Weekly winners post",
+    "survivor_cards": "Survivor cards: /whoami, /scoreboard and the record in /stats",
+    "economy_card": "Economy card: /economy",
+    "memorial_cards": "Memorial card at a death (off = the death certificate)",
+    "milestone_cards": "Milestone posts (kill titles, days alive)",
+    "survivor_studio": "Survivor studio in Discord (/studio)",
     "item_grants": "Item grants and kits from Discord (/give, /givekit, /kits)",
 }
 

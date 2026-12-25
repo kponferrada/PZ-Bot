@@ -44,3 +44,8 @@ blib2_item_icons.zip
 
 # Survivor studio: designs and pictures made with the game's and mods' art (scripts/survivor_studio.py)
 bot/studio/
+
+# Survivor cards: BLib2 character files copied by the bot, drawn people, the private copy of game art
+bot/survivor_cache/
+bot/survivor_art/
+*.art.zip

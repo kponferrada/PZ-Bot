@@ -1,0 +1,90 @@
+@font-face{font-family:Oswald;src:url(oswald.ttf);font-weight:200 700;font-display:swap}
+@font-face{font-family:Slab;src:url(slab.ttf);font-weight:700;font-display:swap}
+:root{--wood:#1d1613;--deep:#140f0d;--panel:#2a201b;--edge:#46362c;--paper:#e8dcc2;--soft:#b5a38a;--ink:#221e1b;--red:#a3231f;--gold:#e0a53a;
+ --t:var(--discord-safe-area-inset-top,env(safe-area-inset-top,0px));--b:var(--discord-safe-area-inset-bottom,env(safe-area-inset-bottom,0px));
+ --l:var(--discord-safe-area-inset-left,env(safe-area-inset-left,0px));--r:var(--discord-safe-area-inset-right,env(safe-area-inset-right,0px));color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{height:100%;-webkit-text-size-adjust:100%}
+body{margin:0;height:100vh;height:100dvh;overflow:hidden;padding:var(--t) var(--r) var(--b) var(--l);display:grid;background:var(--wood);color:var(--paper);font:15px/1.4 system-ui,sans-serif;
+ grid-template:"head head head" auto "left main right" minmax(0,1fr)/minmax(290px,350px) minmax(300px,1fr) minmax(270px,320px)}
+header{grid-area:head;display:flex;gap:12px;align-items:baseline;padding:8px 16px;background:var(--deep);border-bottom:3px solid var(--red)}
+h1{font:700 20px Slab,serif;margin:0}
+h2{font:600 16px Oswald,sans-serif;margin:22px 0 8px;color:var(--gold)}
+section>h2:first-child{margin-top:0}
+.side{overflow:auto;overscroll-behavior:contain;padding:16px;background:var(--panel);min-height:0}
+.side section+section{margin-top:24px}
+#left{grid-area:left;border-right:1px solid var(--edge)}#right{grid-area:right;border-left:1px solid var(--edge)}
+button,select,input{font:inherit;color:inherit;background:var(--deep);border:1px solid var(--edge);border-radius:4px;padding:7px 10px;min-width:0;min-height:36px}
+button{cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.55;cursor:default}
+button.go{background:var(--red);border-color:var(--red);color:#fff}
+button[aria-pressed=true],button[aria-selected=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+input[type=range]{padding:0;width:100%;accent-color:var(--gold);border:0;background:none}
+input[type=color]{padding:2px;width:42px;flex:none}
+select{width:100%;text-overflow:ellipsis}
+label,.row{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px;align-items:center;margin:7px 0}
+.with{display:flex;gap:6px;margin:6px 0}.with>*{flex:1 1 0}.with>button,.with>input[type=color]{flex:none}
+.pair{display:flex;gap:6px;flex-wrap:wrap}.pair button{flex:1 0 auto}
+.wide{width:100%;margin-top:8px}
+ul{list-style:none;margin:0;padding:0}
+.list{height:min(300px,40vh);overflow:auto;overscroll-behavior:contain;background:var(--deep);border:1px solid var(--edge);border-radius:4px}
+.list.short{height:auto;max-height:200px;margin-bottom:8px}
+.list button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;border:0;border-radius:0;text-align:left;background:none;padding:6px 10px}
+.list button[aria-pressed=true]{background:var(--edge);color:var(--paper);box-shadow:inset 3px 0 var(--gold)}
+.list small{text-align:right}
+small,.dim{color:var(--soft);font-size:13px}
+.note{padding:10px;color:var(--soft)}
+.on{background:var(--deep);border-left:3px solid var(--edge);padding:8px 10px;margin:6px 0}
+.on b{font-weight:600;flex:1;overflow-wrap:anywhere}
+.on .top{display:flex;gap:8px;align-items:center}
+.on .more{display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap}
+.on .more select{width:auto;flex:1 1 90px}
+main{grid-area:main;display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;padding:10px;
+ background:repeating-conic-gradient(#2c2420 0 25%,#251e1a 0 50%) 0 0/28px 28px}
+#stage.drag{cursor:grabbing}
+#stage img{width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-drag:none}
+#stage.card{cursor:default;background:var(--deep)}
+#stage.busy::after{content:"";position:absolute;top:12px;right:12px;width:18px;height:18px;border:3px solid var(--edge);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#stage.busy::after{animation-duration:4s}}
+#quick{position:absolute;left:10px;top:10px;display:flex;gap:6px}
+#quick button{background:#140f0dd9}#quick button[aria-pressed=true]{background:var(--paper)}
+#stage.card+#quick{display:none}
+#say{min-height:32px;padding:6px 14px;background:var(--deep);color:var(--soft);font-size:14px}
+#say.bad{color:#ff9d8c}
+#tabs{display:none}
+
+/* a phone, or a narrow pane beside the chat: the survivor stays in sight, one group of controls below */
+@media(max-width:999px){
+ body{grid-template:"head" auto "main" minmax(0,46fr) "tabs" auto "left" minmax(0,54fr)/minmax(0,1fr)}
+ header{padding:6px 14px}h1{font-size:17px}
+ #quick,#quick .pair{flex-direction:column;align-items:stretch}#quick button{flex:none;padding:4px 10px;font-size:14px}
+ #tabs{grid-area:tabs;display:flex;background:var(--deep);border-top:1px solid var(--edge)}
+ #tabs button{flex:1 1 0;border:0;border-radius:0;padding:4px 2px;background:none;font:600 14px Oswald,sans-serif;color:var(--soft)}
+ #tabs button[aria-selected=true]{color:var(--ink);background:var(--panel);color:var(--gold);box-shadow:inset 0 3px var(--gold)}
+ #left,#right{grid-area:left;border:0;padding:12px 14px 20px}
+ .side section{display:none}
+ .side section+section{margin-top:0}
+ body[data-tab=clothes] [data-tab=clothes],body[data-tab=wearing] section[data-tab=wearing],body[data-tab=body] section[data-tab=body],
+ body[data-tab=pose] section[data-tab=pose],body[data-tab=keep] section[data-tab=keep]{display:block}
+ body:is([data-tab=clothes],[data-tab=wearing]) #right,body:is([data-tab=body],[data-tab=pose],[data-tab=keep]) #left{display:none}
+ section[data-tab=clothes]>h2,section[data-tab=body]>h2,section[data-tab=pose]>h2{display:none}
+ body[data-tab=clothes] #left{display:flex;overflow:hidden;padding-bottom:10px}
+ body[data-tab=clothes] section[data-tab=clothes]{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
+ #found{flex:1;height:auto;min-height:0}
+}
+/* a phone on its side, or a low pane: survivor left, controls right */
+@media(min-width:560px) and (max-width:999px) and (max-height:640px){
+ body{grid-template:"main tabs" auto "main left" minmax(0,1fr)/minmax(0,42fr) minmax(0,58fr)}
+ header{display:none}
+}
+/* fingers */
+@media(pointer:coarse){
+ button,select,input{min-height:44px;font-size:16px}
+ #tabs button{font-size:15px;min-height:48px}
+ input[type=color]{width:48px}
+ input[type=range]{height:44px}
+}

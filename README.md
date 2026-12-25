@@ -45,7 +45,12 @@ on boot.
 | Scheduled restarts (UTC hours) | `restart_watch.py` | RCON | `scheduled_restarts` |
 | Restart notices (countdown, kick warning, deferral) | `restart_watch.py` | RCON | `restarts` |
 | Whitelist applications, approval (also links the requester's Discord account to the approved username, like `/linkme`), admin. An approved card has Change Username, Change Password, Check Status and Delete Account buttons | `whitelist.py`, `rank_sync.py` | RCON, SFTP (`db/pzserver.db` for the status) | `whitelist` |
-| Leaderboards as pictures with menus: `/leaderboard` (every leader, or one board for players or factions), `/stats` (a player card), [more below](#leaderboards) | `stats.py`, `lb_views.py`, `lb_draw.py`, `lb_boards.py`, `lb_periods.py` | BLib2 with *Leaderboards by date* and *Leaderboard files for the bot* on, Barangay Tales 2 | — |
+| Leaderboards as pictures with menus: `/leaderboard` (every leader, or one board for players or factions), `/stats` (a player's record), [more below](#leaderboards) | `stats.py`, `lb_views.py`, `lb_draw.py`, `lb_boards.py`, `lb_periods.py` | BLib2 with *Leaderboards by date* and *Leaderboard files for the bot* on, Barangay Tales 2 | — |
+| Survivor cards: `/whoami`, `/scoreboard` and the drawn record in `/stats`, with the character in 3D, [more below](#survivor-cards) | `survivors.py`, `survivor_records.py`, `survivor_files.py`, `survivor_draw.py`, `scripts/survivor_worker.py`, `scripts/survivor_cards/` | the leaderboards; the character needs BLib2's character files | `survivor_cards` |
+| `/economy`: the fullest wallets | the same | BLib2 Economy's `economy.json` | `economy_card` |
+| Memorial card at a death; off, or when it cannot be drawn, the death certificate | `survivors.py`, `death_log.py` | as the death certificates | `memorial_cards` |
+| Milestone posts: kill titles from 1,000 zombies, 28 / 100 / 196 / 365 days alive | `survivors.py` | the leaderboards, Barangay Tales 2 | `milestone_cards` |
+| `/studio`: the survivor studio inside Discord, [more below](#survivor-studio) | `survivor_web.py`, `scripts/studio_page/` | nothing on the game server; an HTTPS address and the art folders | `survivor_studio` |
 | The bot's copy of the leaderboards (`leaderboards.db`), a notice to staff when copying stops, `/leaderboardsync` | `lb_sync.py`, `lb_files.py`, `lb_store.py` | the same | — |
 | One "All boards" message that updates itself (`LEADERBOARD_CHANNEL_ID`) | `stats.py` | the same | `leaderboard_message` |
 | The winners of each closed week (`WEEKLY_WINNERS_CHANNEL_ID`) | `stats.py` | the same | `weekly_winners` |
@@ -64,7 +69,7 @@ Toggle keys are switched at runtime with `/enable` and `/disable` and listed by
 Admin commands require the Discord role named by `DEFAULT_ROLE` (default `Admin`).
 `/help` (admin) prints the same list in Discord.
 
-**Everyone:** `/myrank`, `/onlineplayers`, `/linkme`, `/stats [player] [period]`,
+**Everyone:** `/myrank`, `/onlineplayers`, `/linkme`, `/stats [player] [period]`, `/whoami [player]`, `/scoreboard`, `/economy`, `/studio`,
 `/leaderboard [board] [period] [show] [npc_group] [dates]`, `/rpleaderboard [board] [limit]`, `/repboard [board] [period]`, `/features`, `/whitelist`.
 
 **Admin:**
@@ -156,14 +161,15 @@ staff-only channel.
 ### Player panel and status card buttons
 
 The player buttons are **My rank**, **Online players**, **Link account**, **My card**, **Player stats**,
+**Barangay ID**, **Scoreboard**, **Economy**, **Survivor studio**,
 **Leaderboards**, **RP leaderboard**, **Rep board** and **Apply for whitelist**.
 Each one runs the player command of the same name (`/myrank`, `/onlineplayers`, `/linkme`,
-`/stats`, `/leaderboard`, `/rpleaderboard`, `/repboard`, `/whitelist`). Commands
+`/stats`, `/whoami`, `/scoreboard`, `/economy`, `/studio`, `/leaderboard`, `/rpleaderboard`, `/repboard`, `/whitelist`). Commands
 that take options open a form first. Anyone in the server can use them, and
 every answer is private to the person who clicked, so nothing is posted into the
 channel.
 
-`/playerpanel` (admin) posts all nine as their own card into
+`/playerpanel` (admin) posts them all as their own card into
 `PLAYER_PANEL_CHANNEL_ID` (or the channel it is run in); running it again
 replaces the earlier one.
 
@@ -286,7 +292,8 @@ The bot's own settings stay: feature toggles, restart and mod-update state, the 
 Other data on the game server is not touched: characters (`players.db` in the save), the Barangay Tales
 export. Wipe or reset those with the server. The leaderboards (`leaderboards.db`) keep every season: the reset only
 agrees to the next new season on the server, so the bot goes over to it by itself. The death card's total number is
-all-time and goes on.
+all-time and goes on. Survivor cards (`survivors.db`) stay too: studio designs, who shows their skills and wallet, and
+resident numbers, which are counted anew for each season.
 
 `season_state.json` keeps the current season and the list of archived ones (`/seasoninfo`). After a reset the
 bot no longer seeds known players from the server (leaderboards, `db/<server>.db`), so last season's players are
@@ -349,8 +356,9 @@ Change Username and Change Password keep the role. The admin's reply says what h
 
 `/leaderboard` posts a picture with the leader of every board. The menu under it opens one board; the buttons change the
 time (today, week, month, season, all time). One board shows ten places at a time, for players or factions, for a named
-time, a closed week of the Reputation ranking or your own dates. `/stats` posts a player card: every figure with its
-place, a graph by day, past lives and the last weeks; without a name it is your own card (`/linkme` first).
+time, a closed week of the Reputation ranking or your own dates. `/stats` shows a player's
+[record](#survivor-cards); without a name it is your own (`/linkme` first). Its buttons, or a period, open the player
+card: every figure with its place, a graph by day, past lives and the last weeks.
 
 - A click on a message in a channel answers only the one who clicked. **Show in channel** on that answer posts it for
   everyone (once per 20 seconds a person). **Text** gives the same numbers as plain text.
@@ -358,7 +366,7 @@ place, a graph by day, past lives and the last weeks; without a name it is your 
   dates, "so far" or "final", and how old the numbers are.
 - This week's Reputation is Barangay Tales' own ranking, and a closed week is its final list; the bot adds up neither.
   Deeds come from the same export. Everything else is BLib2's leaderboard store.
-- PvP victims, money, player keys and Steam IDs are never shown.
+- PvP victims, player keys and Steam IDs are never shown. Money is only on the survivor cards.
 - The bot copies the numbers over SFTP every two minutes into `bot/leaderboards.db`, so the panels also work while the
   game server is off. Only files that changed are read, and each is checked by size and checksum.
 - On a new season or a restored backup the bot stops copying, tells staff once and keeps showing what it has.
@@ -367,6 +375,59 @@ place, a graph by day, past lives and the last weeks; without a name it is your 
   With `WEEKLY_WINNERS_CHANNEL_ID` (or that channel) set, the winners of a closed week are posted once.
 
 The death number on a death card is the deaths in the copied files plus the ones the bot logged after those files' time.
+
+### Survivor cards
+
+Cards drawn as things from the barangay, with the player's character in 3D.
+
+- **`/stats`**: the resident's record. Your own is shown only to you, with skills, traits and wallet; **Show in channel**
+  posts it as you see it. Others see your figures but not those three, unless you press **Let others see my skills and wallet**.
+- **`/whoami`**: the barangay ID: the title worn in Barangay Tales 2, how many have it, and the next one.
+- **`/scoreboard`**: six boards of the season. **`/economy`**: the ten fullest wallets; **My place** answers only you.
+  Amounts stay hidden while BLib2 Economy hides them in the game.
+- **At a death** the memorial card is posted instead of the certificate (`/disable memorial_cards` brings the certificate
+  back). It names the nearest town, never a position, and never who did it.
+- **Milestones** go to `MILESTONE_CHANNEL_ID`, at most five every two minutes. What players had reached before the bot
+  first looked is not announced.
+- Each person can have one new card drawn every 30 seconds. A card that was already drawn comes at once.
+
+Where the parts come from: figures from the leaderboards, titles from Barangay Tales 2's export, clothes, skills and traits
+from BLib2's `characters/` files, wallets from BLib2 Economy's `economy.json`. Until the server writes the last two, cards
+show the Discord picture (or the first letter of the name), "not on record yet" and "not known", and `/economy` says that
+it has no numbers.
+
+**To draw characters** the bot needs its own copy of the game's and the clothing mods' art. It is other people's art: keep
+it private and out of this public repository. On a PC with the game:
+
+```bash
+python scripts/pack_survivor_art.py <somewhere>/survivor.art.zip <mod's media folder> <game's media folder>
+```
+
+Unpack it on the VPS outside the checkout and set `SURVIVOR_ART_DIRS=<there>/1;<there>/2` (numbered in the order you gave).
+Do it again after a game or clothing update. A process of its own draws, at low priority, one picture at a time; it uses
+up to about 350 MB and ends after ten quiet minutes. Drawn people are kept in `bot/survivor_cache/`.
+
+An update from an older bot needs `bot/.venv/bin/pip install -r bot/requirements.txt` (numpy is new). Without it the
+certificates and the player card with the graph are shown as before.
+
+### Survivor studio
+
+Dress and pose a survivor, turn it, try it on a card, save up to 20 designs and post the picture in the channel. It works
+on phones, in narrow panes and on a desktop. It needs `SURVIVOR_ART_DIRS` and is off until `STUDIO_PORT` is set.
+
+1. `STUDIO_PORT=8790`. The bot listens on `127.0.0.1` only. Put an HTTPS address in front of it (a reverse proxy such as
+   Caddy or nginx, or a tunnel).
+2. **As a private link:** `STUDIO_PUBLIC_URL=https://<that address>`. `/studio` answers with a button only you see. The
+   link works once, within ten minutes, and opens in the browser.
+3. **Inside Discord (an Activity):** in the [Developer Portal](https://discord.com/developers/applications), on the bot's
+   application: **Activities → Settings**: turn on Activities and tick iOS and Android; **Activities → URL Mappings**: `/`
+   → the address without `https://`; **OAuth2**: add the redirect `https://127.0.0.1` and copy the **Client Secret** into
+   `DISCORD_CLIENT_SECRET`. Then `STUDIO_ACTIVITY=true` and restart. Discord opens an Activity that is not published only
+   for the application's developer team; keep `STUDIO_PUBLIC_URL` set, it is used when the Activity cannot be opened.
+
+Only members of the server get in. A picture is posted only in the channel the studio was opened from, where that member
+may post pictures themself, once a minute. The same studio runs on your own PC with
+`python scripts/survivor_studio.py --media <mod's media folder> <game's media folder>`.
 
 ### Weekly RP leaderboard
 
@@ -534,6 +595,7 @@ feature is off.
 | `LEADERBOARD_CHANNEL_ID` | the leaderboard message that updates itself (0 = off) |
 | `WEEKLY_WINNERS_CHANNEL_ID` | the weekly winners (0 = the channel above) |
 | `LEADERBOARD_STAFF_CHANNEL_ID` | notice that copying the leaderboards stopped (0 = `ADMIN_PANEL_CHANNEL_ID`) |
+| `MILESTONE_CHANNEL_ID` | milestone cards (kill titles, days alive) |
 | `AIRDROP_CHANNEL_ID` / `AIRDROP_ROLE_ID` | drops and supply events; the role is pinged on drop errors (a personal drop pings its linked player instead) |
 | `EVENT_PING_ROLE_ID` | the "Event Pings" role: pinged for supply drop events (0 = `AIRDROP_ROLE_ID`) and Siege Night notices (0 = `SIEGE_ROLE_ID`) |
 | `SIEGE_CHANNEL_ID` / `SIEGE_ROLE_ID` | Siege Night (the role only when `EVENT_PING_ROLE_ID` is 0) |
@@ -597,6 +659,9 @@ jackpots, whitelist, …). The next tag should be `v0.5.0`.
 | `Forbidden` / `50001` when syncing commands | bot invited without `applications.commands`; re-invite |
 | Every player shows as new | `SFTP_SERVER_DB` wrong or unreadable; look for `[PlayerTracker] Cannot read …` / `Seeded N known player(s)` in the log |
 | No @-mention on announcements | `NOTIFY_ROLE_ID` (or the event `*_ROLE_ID`) is `0` |
+| `[Survivors] numpy is not installed` | `bot/.venv/bin/pip install -r requirements.txt` |
+| Survivor cards show Discord pictures, not characters | `SURVIVOR_ART_DIRS` is empty or wrong, or the server has no `characters/` files yet |
+| `/studio`: "not set up on this server yet" | needs `STUDIO_PORT`, the art folders, and `STUDIO_PUBLIC_URL` or `STUDIO_ACTIVITY=true` with the client secret |
 | `previous command not consumed after 5s` | the mod that reads that bridge file is missing or not polling |
 
 ## Security
@@ -604,6 +669,7 @@ jackpots, whitelist, …). The next tag should be `v0.5.0`.
 - `bot/config.env` holds the Discord token, RCON password and SFTP credentials. `*.env` is gitignored; never commit it.
 - SFTP host keys are not verified (`known_hosts=None` in `sftp_client.py`).
 - The whitelist stores applicants' game passwords in plain text in `whitelist_requests.csv` and shows them in the approval channel. Restrict that channel and the bot host.
+- The studio (`STUDIO_PORT`) is the bot's only web server. Leave `STUDIO_BIND` at `127.0.0.1` and reach it over HTTPS only. It serves its page to anyone who has the address, everything else after sign-in.
 - The systemd unit runs as `root`. Change `User=` to run it unprivileged.
 
 ## License

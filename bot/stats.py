@@ -26,6 +26,7 @@ import lb_draw
 import lb_periods as periods
 import lb_store
 import lb_views
+import survivors
 from command_panel import PrivateInteraction
 from lb_boards import BOARDS
 from lb_store import FACTIONS, PLAYERS
@@ -33,7 +34,7 @@ from lb_views import State
 
 NO_PINGS = discord.AllowedMentions.none()
 LIVE_MINUTES = 10
-AVATAR_PIXELS = 128
+AVATAR_PIXELS = 256
 _AVATAR_KEEP = 6 * 3600             # seconds an avatar is used before it is fetched again
 _AVATAR_WAIT = 3                    # seconds a panel waits for pictures it does not have yet
 _SHOW_EVERY = 20                    # seconds between two "Show in channel" of one person
@@ -123,9 +124,13 @@ class StatsCog(commands.Cog):
         return self.store.find_player(a) != self.store.find_player(b)
 
     async def _faces(self, panel: lb_boards.Panel) -> dict:
-        """The avatars of a panel's players. What does not come in time is there for the next panel."""
+        """The avatars of a panel's players."""
         logins = {r.login for r in panel.rows if panel.kind == "board"} | {panel.login}
         logins |= {r.login for _h, rows in panel.sections for r in rows}
+        return await self.faces(logins)
+
+    async def faces(self, logins: set) -> dict:
+        """{login: avatar}. What does not come in time is there for the next picture."""
         logins.discard("")
         now = time.monotonic()
         for login in [k for k, (at, _p) in self._avatars.items() if now - at > _AVATAR_KEEP]:
@@ -162,8 +167,27 @@ class StatsCog(commands.Cog):
                 self._pictures.popitem(last=False)
         return data
 
-    async def _message(self, state: State, private: bool, line: str = "", panel=None) -> tuple:
-        """-> (view, file) of a panel."""
+    async def _record(self, state: State, user_id: int) -> Optional[tuple]:
+        """(picture, alt text) of a player's drawn record, None when there is none: then the plain card is shown."""
+        cog = self.bot.get_cog("Survivors")
+        if cog is None:
+            return None
+        try:
+            return await cog.record_picture(state.who, user_id)
+        except survivors.Say as e:
+            raise Say(str(e)) from None
+
+    async def _message(self, state: State, private: bool, line: str = "", panel=None, user_id: int = 0) -> tuple:
+        """-> (view, file) of a panel. `user_id`: who asks; their own record holds what others do not see."""
+        if state.view == "r":
+            record = await self._record(state, user_id)
+            if record is None:
+                state = replace(state, view="c")
+            else:
+                panel = await self._panel(state)
+                own = private and self._login_of(user_id) is not None and await self._own(user_id) == state.who
+                view = lb_views.build_view(state, panel, "record.jpg", private, ([], {}), line, record[1], own)
+                return view, discord.File(io.BytesIO(record[0]), filename="record.jpg")
         panel = panel or await self._panel(state)
         data = await self._picture(panel)
         choices = await asyncio.to_thread(lb_views.menu_choices, self.store, state)
@@ -175,13 +199,22 @@ class StatsCog(commands.Cog):
     async def _command(self, interaction, state: State) -> None:
         """Post a panel as the answer to a slash command (or a button of the player panel: private)."""
         private = isinstance(interaction, PrivateInteraction)
-        await interaction.response.defer()
+        if state.view == "r" and not private and await self._mine_and_drawn(interaction.user.id, state.who):
+            private = True                                 # your own record shows your skills and wallet: only to you
+            await interaction.response.defer(ephemeral=True)
+        else:
+            await interaction.response.defer()
         try:
-            view, file = await self._message(state, private)
+            view, file = await self._message(state, private, user_id=interaction.user.id)
         except Say as e:
             await interaction.followup.send(str(e), allowed_mentions=NO_PINGS)
             return
         await interaction.followup.send(view=view, file=file, allowed_mentions=NO_PINGS)
+
+    async def _mine_and_drawn(self, user_id: int, who: int) -> bool:
+        cog = self.bot.get_cog("Survivors")
+        login = self._login_of(user_id)
+        return bool(cog and cog.on() and login) and await asyncio.to_thread(self.store.find_player, login) == who
 
     async def _refuse(self, interaction, text: str) -> None:
         await interaction.response.send_message(text, ephemeral=True, allowed_mentions=NO_PINGS)
@@ -229,9 +262,9 @@ class StatsCog(commands.Cog):
         return [app_commands.Choice(name=label[:100], value=g) for g, label in groups.items()
                 if current.lower() in label.lower()][:25]
 
-    @app_commands.command(name="stats", description="A player's card: every figure with its place, and a graph by day.")
+    @app_commands.command(name="stats", description="A player's record: figures, places, skills. With a period: the graph by day.")
     @app_commands.describe(player="The player's in-game (login) name; leave empty for your own card",
-                           period="The time (default this month)")
+                           period="A time: opens the figures and the graph by day instead of the record")
     @app_commands.choices(period=[app_commands.Choice(name=periods.label(p), value=p) for p in periods.NAMED])
     async def cmd_stats(self, interaction: discord.Interaction, player: Optional[str] = None,
                         period: Optional[app_commands.Choice[str]] = None) -> None:
@@ -245,7 +278,8 @@ class StatsCog(commands.Cog):
         except Say as e:
             await self._refuse(interaction, str(e))
             return
-        await self._command(interaction, State("c", period.value if period else "month", "zombieKills", who=who))
+        await self._command(interaction, State("c", period.value, "zombieKills", who=who) if period
+                            else State("r", "season", "zombieKills", who=who))
 
     @cmd_stats.autocomplete("player")
     async def _player_names(self, _interaction: discord.Interaction, current: str) -> list:
@@ -331,7 +365,7 @@ class StatsCog(commands.Cog):
             await interaction.response.defer()
         else:
             await interaction.response.defer(ephemeral=True, thinking=True)
-        view, file = await self._message(state, True)
+        view, file = await self._message(state, True, user_id=interaction.user.id)
         await interaction.edit_original_response(view=view, attachments=[file], allowed_mentions=NO_PINGS)
 
     async def _show(self, interaction, state: State) -> None:
@@ -341,7 +375,8 @@ class StatsCog(commands.Cog):
         self._shown = {u: t for u, t in self._shown.items() if now - t < _SHOW_EVERY}
         self._shown[interaction.user.id] = now
         await interaction.response.defer(thinking=True)          # not ephemeral: this answer is for the channel
-        view, file = await self._message(state, False, f"-# Shown by {interaction.user.mention}")
+        view, file = await self._message(state, False, f"-# Shown by {interaction.user.mention}",
+                                         user_id=interaction.user.id)
         await interaction.followup.send(view=view, file=file, allowed_mentions=NO_PINGS)
 
     # ---- the message that updates itself --------------------------------------------------------

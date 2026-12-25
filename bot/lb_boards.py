@@ -24,6 +24,7 @@ from lb_store import FACTIONS, FACTION_PREFIX, PLAYERS, Store
 PAGE = 10
 OLD_AFTER = 30 * 60                 # seconds without a new file before a panel says its numbers are old
 VIEW = "progression"                # the store's note that holds bt_progression.leaderboard_view
+PEOPLE = "people"                   # ... and the one that holds bt_progression.people_view (survivor cards)
 
 REPUTATION = "barangaytales2.reputation"
 FACTION_REPUTATION = "barangaytales2.factionReputation"

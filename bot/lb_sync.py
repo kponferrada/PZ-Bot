@@ -116,9 +116,11 @@ class LeaderboardSync(commands.Cog):
         if not data or not data.get("weeklyRanking"):
             return
         view = await asyncio.to_thread(bt_progression.leaderboard_view, data)
+        people = await asyncio.to_thread(bt_progression.people_view, data)
         old = await asyncio.to_thread(self.store.get, lb_boards.VIEW) or {}
         if view["at"] >= (old.get("at") or 0) or await asyncio.to_thread(self.store.get, "view_reset"):
             await asyncio.to_thread(self.store.set, lb_boards.VIEW, view)
+            await asyncio.to_thread(self.store.set, lb_boards.PEOPLE, people)
             await asyncio.to_thread(self.store.set, "view_reset", None)
         self._export_seen = (path, st)
 

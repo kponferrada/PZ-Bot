@@ -208,6 +208,10 @@ class DeathLogCog(commands.Cog):
             "issued_at": died_at,
         }
 
+        if await self._memorial(channel, {**data, "at": self._written_at}):
+            print(f"[DeathLog] Death -> {survivor} (#{death_count}) cause={cause} (memorial)")
+            return
+
         try:
             discord_name, avatar = await self._linked_discord(survivor)
             data["discord_name"] = discord_name
@@ -229,6 +233,24 @@ class DeathLogCog(commands.Cog):
             except (discord.Forbidden, discord.HTTPException) as e:
                 print(f"[DeathLog] Failed to send death log: {e}")
         print(f"[DeathLog] Death -> {survivor} (#{death_count}) cause={cause}")
+
+    async def _memorial(self, channel, death: dict) -> bool:
+        """Post the memorial card. False: it is off or could not be made, and the certificate goes out."""
+        cog = self.bot.get_cog("Survivors")
+        if cog is None:
+            return False
+        try:
+            made = await cog.memorial_picture(death)
+        except Exception as e:
+            print(f"[DeathLog] Memorial failed ({type(e).__name__}: {e}); posting the certificate.")
+            return False
+        if made is None:
+            return False
+        try:
+            await channel.send(file=discord.File(io.BytesIO(made[0]), filename="memorial.jpg", description=made[1][:1024]))
+        except (discord.Forbidden, discord.HTTPException) as e:
+            print(f"[DeathLog] Failed to send death log: {e}")
+        return True                                            # sent, or not allowed to: a second try would not help
 
     @staticmethod
     def _render_png(data: dict, avatar: Optional[bytes]) -> io.BytesIO:

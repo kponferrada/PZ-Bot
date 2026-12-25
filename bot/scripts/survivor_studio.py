@@ -3,7 +3,7 @@
     python scripts/survivor_studio.py --media <game's media folder> [<mod's media folder> ...]
     python scripts/survivor_studio.py                      the folders of the last time
 
-Needs requirements-studio.txt. It answers this computer only. Designs (the same "look" the cards use) and pictures are
+It answers this computer only. Designs (the same "look" the cards use) and pictures are
 kept in bot/studio, which git ignores: the pictures show the game's and mods' art and must not go into the repository.
 """
 
@@ -43,7 +43,7 @@ POSES = {
 }
 BACKDROPS = {"Clear": None, "Paper": "paper", "Boards": "boards", "Height wall": "wall", "Studio grey": (142, 138, 130),
              **{M.RANKS[i].name: M.mix(M.RANKS[i].rgb, M.INK, .3) for i in range(1, 7)}}
-SIZES = {"preview": (420, 630, 1), "sharp": (420, 630, 2), "large": (1200, 1800, 2)}
+SIZES = {"quick": (210, 315, 1), "preview": (420, 630, 1), "sharp": (420, 630, 2), "share": (800, 1200, 1), "large": (1200, 1800, 2)}
 SEEN_ON = {"memorial": "portrait", "milestone": "face", "id": "figure", "resident": "figure"}
 
 
@@ -219,6 +219,16 @@ class Studio:
         return T.draw(card, {**d, "sample": True}, shots)
 
 
+def packed(im, size):
+    """-> (bytes, content type). WebP on the way to the page: a tenth of a PNG, and it keeps what is clear."""
+    out = io.BytesIO()
+    if size in ("share", "large"):
+        im.save(out, "PNG", optimize=True)
+        return out.getvalue(), "image/png"
+    im.save(out, "WEBP", quality=70 if size == "quick" else 84, method=1)
+    return out.getvalue(), "image/webp"
+
+
 def backdrop(im, name, view):
     b = BACKDROPS.get(name)
     if b is None:
@@ -266,9 +276,13 @@ def save(folder, name, data):
 
 # ---- the page -----------------------------------------------------------------------------------------------------------
 
-FILES = {"/": (HERE / "survivor_studio.html", "text/html; charset=utf-8"),
+PAGE = HERE / "studio_page"
+FILES = {"/": (PAGE / "index.html", "text/html; charset=utf-8"), "/studio.css": (PAGE / "studio.css", "text/css; charset=utf-8"),
+         "/studio.js": (PAGE / "studio.js", "text/javascript; charset=utf-8"),
          "/oswald.ttf": (HERE.parent / "assets/fonts/Oswald.ttf", "font/ttf"),
          "/slab.ttf": (HERE.parent / "assets/fonts/RobotoSlab-Bold.ttf", "font/ttf")}
+POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; "
+          "base-uri 'none'; form-action 'none'; frame-ancestors ")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -283,7 +297,7 @@ class Handler(BaseHTTPRequestHandler):
             body = json.dumps(body).encode()
         self.send_response(code)
         for k, v in (("Content-Type", kind), ("Content-Length", str(len(body))), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
-                     ("Content-Security-Policy", "default-src 'self' 'unsafe-inline'; img-src 'self' blob:; frame-ancestors 'none'")):
+                     ("Content-Security-Policy", POLICY + "'none'")):
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
@@ -300,6 +314,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in FILES:
             p, kind = FILES[self.path]
             return self.reply(200, p.read_bytes(), kind)
+        if self.path == "/api/start":
+            return self.reply(200, {"mode": "local"})
         if self.path == "/api/catalog":
             return self.reply(200, self.studio.closet.catalog())
         self.reply(404, {"error": "Not here."})
@@ -314,7 +330,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             ask = json.loads(self.rfile.read(size))
             work = {"/api/render": self.render, "/api/card": self.card, "/api/save": self.save, "/api/open": self.open,
-                    "/api/export": self.export}.get(self.path)
+                    "/api/delete": self.delete, "/api/export": self.export}.get(self.path)
             if not work or not isinstance(ask, dict):
                 return self.reply(404, {"error": "Not here."})
             self.reply(200, *work(ask))
@@ -329,9 +345,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(500, {"error": f"This could not be drawn ({type(e).__name__})."})
 
     def render(self, ask):
-        out = io.BytesIO()
-        self.studio.picture({**ask, "size": "sharp" if ask.get("size") == "sharp" else "preview"}).save(out, "PNG", compress_level=1)
-        return out.getvalue(), "image/png"
+        size = ask.get("size") if ask.get("size") in ("quick", "sharp") else "preview"
+        return packed(self.studio.picture({**ask, "size": size}), size)
 
     def card(self, ask):
         out = io.BytesIO()
@@ -350,6 +365,11 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused("There is no design of that name.")
         d = json.loads(p.read_text(encoding="utf8"))
         return ({"look": self.studio.closet.clean(d.get("look")), "stage": stage(d.get("stage") or {})},)
+
+    def delete(self, ask):
+        name = file_name(ask.get("name"))
+        (KEEP / "designs" / f"{name}.json").unlink(missing_ok=True)
+        return ({"deleted": name, "designs": designs()},)
 
     def export(self, ask):
         name = file_name(ask.get("name"))

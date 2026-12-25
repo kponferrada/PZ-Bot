@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Survivor studio</title>
+<link rel="stylesheet" href="studio.css">
+</head>
+<body data-tab="clothes">
+<header><h1>Survivor studio</h1><span id="who" class="dim"></span></header>
+<main>
+ <div id="stage" tabindex="0" role="img" aria-label="The survivor. Drag, or use the arrow keys, to turn."><img id="pic" alt=""></div>
+ <div id="quick">
+  <div class="pair" id="view" role="group" aria-label="Camera"><button data-v="body">Whole body</button><button data-v="bust">Portrait</button></div>
+  <button id="random">Random</button>
+ </div>
+ <div id="say" role="status">Reading the closet...</div>
+</main>
+<nav id="tabs" role="tablist" aria-label="What to change">
+ <button role="tab" data-v="clothes">Clothes</button><button role="tab" data-v="wearing">Wearing</button><button role="tab" data-v="body">Body</button><button role="tab" data-v="pose">Pose</button><button role="tab" data-v="keep">Keep</button>
+</nav>
+<div class="side" id="left">
+ <section data-tab="clothes">
+  <h2>Add clothes</h2>
+  <div class="with"><input id="find" type="search" placeholder="Search by name" aria-label="Search clothes" enterkeyhint="search" autocomplete="off"><select id="loc" aria-label="Body place"></select></div>
+  <ul id="found" class="list"></ul>
+ </section>
+ <section data-tab="wearing">
+  <h2>Wearing</h2>
+  <ul id="worn"></ul>
+  <h2>Holding and carrying</h2>
+  <div class="with"><input id="thing" type="search" placeholder="Search a thing" aria-label="Search a thing to hold" enterkeyhint="search" autocomplete="off"><select id="spot" aria-label="Where"></select></div>
+  <ul id="things" class="list short" hidden></ul>
+  <ul id="held"></ul>
+  <button id="bare" class="wide">Take everything off</button>
+ </section>
+</div>
+<div class="side" id="right">
+ <section data-tab="body">
+  <h2>Body</h2>
+  <div class="pair" id="sex" role="group" aria-label="Sex"><button data-v="">Male</button><button data-v="1">Female</button></div>
+  <label><span>Skin</span><select id="skin"></select></label>
+  <div class="row"><span>Hair</span><span class="with"><select id="hair" aria-label="Hair"></select><input type="color" id="hairc" aria-label="Hair colour"></span></div>
+  <div class="row" id="beardrow"><span>Beard</span><span class="with"><select id="beard" aria-label="Beard"></select><input type="color" id="beardc" aria-label="Beard colour"></span></div>
+  <label><span>Blood</span><input type="range" id="blood" min="0" max="1" step=".05"></label>
+  <label><span>Dirt</span><input type="range" id="dirt" min="0" max="1" step=".05"></label>
+ </section>
+ <section data-tab="pose">
+  <h2>Pose and light</h2>
+  <label><span>Pose</span><select id="pose"></select></label>
+  <label><span>Moment</span><input type="range" id="at" min="0" max="1" step=".02"></label>
+  <label><span>Turn</span><input type="range" id="yaw" min="-180" max="180" step="2"></label>
+  <label><span>Height</span><input type="range" id="pitch" min="-20" max="70" step="1"></label>
+  <label><span>Light</span><select id="light"></select></label>
+  <label><span>Backdrop</span><select id="backdrop"></select></label>
+ </section>
+ <section data-tab="keep">
+  <h2>Try it on a card</h2>
+  <div class="pair" id="cards"></div>
+  <p class="dim">Names and figures on the card are samples.</p>
+  <h2>Your designs</h2>
+  <div class="with"><select id="designs" aria-label="Open a design"></select><button id="drop">Delete</button></div>
+  <div class="with"><input id="name" aria-label="Name of the design" placeholder="Name of the design" maxlength="48" autocomplete="off"><button id="save">Save</button></div>
+  <button id="mine" class="wide" hidden>Use my character's look</button>
+  <h2 id="outhead">Picture</h2>
+  <button id="out" class="go wide">Export picture</button>
+  <p class="dim" id="outnote">The picture is kept in bot/studio/pictures.</p>
+ </section>
+</div>
+<script src="studio.js"></script>
+</body>
+</html>

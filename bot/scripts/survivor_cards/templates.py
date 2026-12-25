@@ -35,7 +35,8 @@ def num(v, unit=""):
 
 
 def money(v):
-    return "hidden" if v is None else f"${v:,.0f}"
+    """None: the player or the game keeps it private. A text stands as it is."""
+    return "hidden" if v is None else v if isinstance(v, str) else f"${v:,.0f}"
 
 
 def nth(n):
@@ -270,11 +271,11 @@ def resident(d, shots):
     groups = d.get("skills")
     s.text(x0, 626, "SKILLS", 44, INK, "t", gap=1)
     if groups:
-        note = f"{sum(v for g in groups for _, v in g['rows'])} levels" + (f", {nth(d['skill_place'])} of {d['residents']:,}" if d.get("skill_place") else "")
+        note = f"{sum(v for g in groups for _, v in g['rows'])} levels" + (f", {nth(d['skill_place'])} of {d.get('skill_of') or d['residents']:,}" if d.get("skill_place") else "")
         s.text(x1, 628, note, 31, SOFT, a="r")
     s.rule(x0, 656, x1, INK, 4)
     if groups is None:
-        s.hand(x0, 720, f"{d['name']} keeps these private", 50, PEN, .4, max_w=960)
+        s.hand(x0, 720, d.get("skills_note") or f"{d['name']} keeps these private", 50, PEN, .4, max_w=960)
     else:
         ends, dark = [684, 684], mix(k, (110, 84, 50), .45)
         for g in groups:                                       # each group into the shorter column
@@ -308,7 +309,7 @@ def resident(d, shots):
                     s.hand(x, y, row.rstrip(",") + (" and more" if cut else ""), 30, col, .3, max_w=490)
                     y += 34
                 free -= min(most, len(rows))
-    s.text(x0, 1156, f"Skills, traits and look as last saved, {d['as_of']}" if d.get("as_of") else "", 26, SOFT, max_w=500)
+    s.text(x0, 1156, f"{'Last seen ' if d.get('last_seen') else 'Skills, traits and look as last saved, ' if d.get('saved', True) else 'As of '}{d['as_of']}" if d.get("as_of") else "", 26, SOFT, max_w=500)
     c.lay(s.im, 590, 700, -.5, 1, .8)
     # the look, before a wall with marks for the height
     wall = Image.new("RGBA", (440, 830), (164, 159, 143, 255))
@@ -383,7 +384,7 @@ def board(d, shots):
             s.text(262, 206, top[0][0], 44, INK, "s", max_w=216)
             s.text(262, 274, show(top[0][1]), 62, dark, "t", max_w=216)
         else:
-            s.hand(262, 214, "nobody yet", 44, PEN, max_w=216)
+            s.hand(262, 214, rows.get("empty") or "nobody yet", 44, PEN, max_w=216)
         s.photo(shots.get(key), 138, 238, 180, 200, (-2.2, 1.4, -1.2, 1.8, -1.6, 2.1)[i], mix((138, 130, 116), k, .22), seed=i + 3, tape=False)
         s.tape(138, 128, 104, 34, (-4, 3, 2, -3, 5, -2)[i], i)
         for j in range(5):
@@ -434,12 +435,14 @@ def treasury(d, shots):
         s.text(71, y, str(place), 34, INK, "s", "m")
         s.hand(140, y, name, 42, PEN, .2, max_w=410)
         s.text(766, y, money(v), 38, INK if v is not None else SOFT, "s", "r")
+    me, mark = d.get("me"), Image.new("RGBA", (766, 50), (255, 226, 74, 118))
     for i, (name, v) in enumerate(d["top"][:10]):
+        if me and me["place"] == i + 1:
+            s.im.alpha_composite(mark, (22, 264 + i * 62))
+            name, v = f"{me['name']} (you)", me["wallet"]
         row(i, i + 1, name, v)
-    me = d.get("me")
     if me and me["place"] > 10:
         s.text(71, 907, "...", 34, SOFT, "s", "m")
-        mark = Image.new("RGBA", (766, 50), (255, 226, 74, 118))
         s.im.alpha_composite(mark, (22, 946))
         row(11, me["place"], f"{me['name']} (you)", me["wallet"])
     if d.get("total") is not None:
@@ -450,9 +453,13 @@ def treasury(d, shots):
     c.lay(left.im, 442, 612, 0, .5, .2)
     s = right
     s.text(44, 470, "WHAT IS IN A WALLET?", 44, INK, "t", gap=0)
-    s.text(762, 472, "residents each", 30, SOFT, a="r")
-    counts = d["spread"]
-    each = max(1, -(-max(counts) // 19))                       # one bundle = this many residents
+    counts = d.get("spread") or []
+    if counts:
+        s.text(762, 472, "residents each", 30, SOFT, a="r")
+    else:                                                      # the game keeps the amounts from the players
+        s.hand(44, 580, "The treasurer does not", 54, PEN, .4)
+        s.hand(44, 644, "tell the amounts.", 54, PEN, .4)
+    each = max(1, -(-max(counts, default=0) // 19))                       # one bundle = this many residents
     for i, ((name, *_), q) in enumerate(zip(STEPS, counts)):
         x, bills = 44 + i * 122, round(q / each) or bool(q)
         for b in range(bills):
@@ -466,7 +473,8 @@ def treasury(d, shots):
         s.text(x + 53, 752, name, 29, SOFT, a="m")
     s.rule(44, 730, 762, INK, 3)
     net = d.get("net")
-    facts = ((money(d.get("middle")), "in the middle wallet"), (num(d.get("half")), "residents hold half of it"),
+    facts = ((d.get("middle") is not None and money(d["middle"]), "in the middle wallet"),
+             (d.get("half") and num(d["half"]), "residents hold half of it" if d.get("half") != 1 else "resident holds half of it"),
              (net is not None and f"{'+' if net >= 0 else '-'}${abs(net):,}", f"{'more earned than spent' if (net or 0) >= 0 else 'more spent than earned'}, 30 days"))
     for i, (a, b) in enumerate(f for f in facts if f[0]):
         y = 802 + i * 50

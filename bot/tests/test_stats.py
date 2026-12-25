@@ -10,6 +10,7 @@ import lb_boards
 import lb_store
 import lb_views
 import stats
+import survivors
 from command_panel import PrivateInteraction
 from lb_help import NOW, STEAM, filled
 from lb_views import State
@@ -96,10 +97,10 @@ class Channel:
         return types.SimpleNamespace(edit=edit)
 
 
-def make_cog(store, monkeypatch, channel=None, off=(), **config):
+def make_cog(store, monkeypatch, channel=None, off=(), cards=None, **config):
     monkeypatch.setattr(lb_boards.periods, "now_local", _clock(lb_boards.periods.now_local))
     bot = types.SimpleNamespace(
-        config=types.SimpleNamespace(GUILD_ID=0, **config), get_cog=lambda _n: Links(),
+        config=types.SimpleNamespace(GUILD_ID=0, **config), get_cog=lambda n: Links() if n == "RankSync" else cards if n == "Survivors" else None,
         get_channel=lambda i: channel, features=types.SimpleNamespace(is_enabled=lambda k: k not in off))
     return stats.StatsCog(bot, store)
 
@@ -293,6 +294,48 @@ def test_stats_command(cog, full):
     assert i.log[0][1]["ephemeral"] and "No\\*\\*body" in i.log[0][1]["content"]
     i = ask(private=True, player="bob")                      # from the player panel
     assert i.log[1][1]["ephemeral"] and any("lb:show" in x for x in _ids(i.log[1][1]["view"]))
+
+
+class Cards:
+    """The survivor cards, as far as /stats asks them."""
+
+    def __init__(self, picture=(b"jpeg", "tess: 1 kill"), say=None):
+        self.picture, self.say, self.asked = picture, say, []
+
+    def on(self):
+        return True
+
+    async def record_picture(self, who, user_id):
+        self.asked.append((who, user_id))
+        if self.say:
+            raise survivors.Say(self.say)
+        return self.picture
+
+
+def test_the_drawn_record(full, monkeypatch):
+    tess, bob = full.find_player("tess"), full.find_player("bob")
+
+    def ask(cards, user=1, private=False, **kw):
+        i = Interaction(user=user)
+        cog = make_cog(full, monkeypatch, cards=cards)
+        run(cog.cmd_stats.callback(cog, PrivateInteraction(i) if private else i, **kw))
+        return i
+
+    cards = Cards()
+    i = ask(cards)                                           # your own: only you see it
+    assert i.log[0][1].get("ephemeral") and cards.asked == [(tess, 1)]
+    ids = _ids(i.log[1][1]["view"])
+    assert "sv:share" in ids and any(x.startswith("lb:show") for x in ids) and len(ids) == len(set(ids))
+    i = ask(cards, player="bob")                             # somebody else's: for the channel
+    assert not i.log[0][1].get("ephemeral") and cards.asked[-1] == (bob, 1)
+    assert "sv:share" not in _ids(i.log[1][1]["view"])
+    assert "sv:share" not in _ids(ask(cards, private=True, player="bob").log[1][1]["view"])
+    cards.asked.clear()
+    assert ask(cards, period=_choice("month")).names == ["defer", "followup"] and not cards.asked    # a time: the graph
+    i = ask(Cards(picture=None), player="bob")               # not drawn: the card with the graph
+    assert i.log[1][1]["file"].filename != "record.jpg" and i.log[1][1]["view"]
+    i = ask(Cards(say="One moment"))
+    assert i.log[-1][1]["content"] == "One moment"
 
 
 def test_name_suggestions_hold_no_steam_id(cog):

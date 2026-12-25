@@ -59,6 +59,8 @@ OWNERS = {
     "blib2_item_icons.zip": "blib2",         # put there by hand (item_catalog.py)
     "BLib2/mods/blib2/leaderboards/index.json": "blib2",   # its other files: the same folder (lb_sync.py)
     "BLib2/mods/barangaytales2/progression.json": "blib2",
+    "BLib2/mods/blib2/characters/index.json": "blib2",     # its other files: the same folder (survivors.py)
+    "BLib2/mods/blib2-economy/economy.json": "blib2",
     "player-death-logging.log": "blib2_admin",
     "JamiesCollapse_discord.log": "jamies_collapse",
     "JamiesFortune_JackpotLog.txt": "jamies_fortune",

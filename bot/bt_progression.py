@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from typing import Optional
 
@@ -128,6 +129,45 @@ def slim(data: dict) -> dict:
             for k, v in section.items():
                 if isinstance(v, dict):
                     out[key][k]["deeds"] = _deeds(v.get("achievements"), defs)
+    tiers = data.get("reputation")
+    if isinstance(tiers, dict):
+        out["reputation"] = pick(tiers, ("personal",))
+    goals = title_goals(data)
+    if goals:
+        out["titleGoals"] = goals
+        for k, v in (data.get("players") or {}).items():
+            if isinstance(v, dict) and isinstance(v.get("achievements"), dict):
+                out["players"][k]["goals"] = _goal_state(v["achievements"], goals)
+    return out
+
+
+_GOAL = re.compile(r"\d[\d,]*")
+
+
+def title_goals(data: dict) -> dict:
+    """The achievements that give a title for a number of something, read from their own words:
+    {id: {title, need, kind}}; the same `kind` ("Kill # zombies") is one row of titles."""
+    defs = data.get("achievementDefinitions")
+    out = {}
+    for d in _as_list(defs.get("personal")) if isinstance(defs, dict) else []:
+        if not isinstance(d, dict) or not d.get("id") or not d.get("title"):
+            continue
+        text = str(d.get("description") or "").split(".")[0].strip()
+        found = _GOAL.findall(text)
+        if len(found) == 1:
+            out[str(d["id"])] = {"title": str(d["title"]), "need": int(found[0].replace(",", "")),
+                                 "kind": _GOAL.sub("#", text)}
+    return out
+
+
+def _goal_state(achievements: dict, goals: dict) -> dict:
+    """{id: [progress, when it was completed (epoch s; 0 = not known) or None]} of the title goals."""
+    out = {}
+    for gid in goals:
+        a = achievements.get(gid)
+        if isinstance(a, dict):
+            at = _int(a.get("completedAt"))
+            out[gid] = [_int(a.get("progress")), (at // 1000 if at > 10 ** 11 else at) if a.get("completed") is True else None]
     return out
 
 
@@ -448,6 +488,44 @@ def leaderboard_view(data: dict) -> dict:
         "members": {str(k): len(_as_list(v.get("members"))) for k, v in factions.items() if isinstance(v, dict)},
         "names": {str(k): str(v.get("name") or "") for k, v in factions.items() if isinstance(v, dict)},
     }
+
+
+def people_view(data: dict) -> dict:
+    """What the survivor cards take from the export, small enough to keep in leaderboards.db:
+
+      {"at": epoch seconds, "tiers": [[least Reputation, name], ...], "holders": {title id: how many have it},
+       "goals": title_goals(data),
+       "people": {player: {rep, tier, fire, kills, title: [id, name] or None, also, goals: {id: [progress, at]}}}}"""
+    data = data or {}
+    players = data.get("players") if isinstance(data.get("players"), dict) else {}
+    goals = data.get("titleGoals") or title_goals(data)
+    places = title_holders(data)
+    week = {str(r["player"]): r for r in _as_list((data.get("weeklyRanking") or {}).get("leaderboard"))
+            if isinstance(r, dict) and r.get("player")}
+    holders, people = {}, {}
+    for pid, p in players.items():
+        if not isinstance(p, dict):
+            continue
+        owned = [t for t in _as_list(p.get("titles")) if isinstance(t, dict) and isinstance(t.get("id"), str)]
+        for t in owned:
+            holders[t["id"]] = holders.get(t["id"], 0) + 1
+        worn = p.get("equippedTitle")
+        name = title_name(p, worn)
+        state = p.get("goals") or _goal_state(p.get("achievements") or {}, goals)
+        rest = [t["id"] for t in owned if t["id"] != worn]
+        rest.sort(key=lambda i: -((state.get(i) or [0, 0])[1] or 0))      # the newest first
+        row = week.get(str(pid)) or {}
+        people[str(pid)] = {
+            "rep": _int(p.get("rep")), "tier": str(p.get("repTier") or ""),
+            "fire": fire_rank(places.get(pid), _int(row.get("rp"))),
+            "kills": _int(row["characterKills"]) if row.get("characterKills") is not None else None,
+            "title": [worn, name] if name else None,
+            "also": next((n for n in (title_name(p, i) for i in rest) if n), None),
+            "goals": {k: v for k, v in state.items() if v[0] or v[1] is not None},
+        }
+    tiers = data.get("reputation") if isinstance(data.get("reputation"), dict) else {}
+    tiers = [[_int(t.get("min")), str(t["name"])] for t in _as_list(tiers.get("personal")) if isinstance(t, dict) and t.get("name")]
+    return {"at": _int(data.get("generatedAt")), "tiers": sorted(tiers), "holders": holders, "goals": goals, "people": people}
 
 
 def title_name(player: dict, title_id) -> Optional[str]:
