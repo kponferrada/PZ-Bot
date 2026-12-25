@@ -39,7 +39,6 @@ DEFAULT_IDS = {
     "jeeves_drops": "JeevesDrops",
     "jamies_collapse": "JamiesCollapse",
     "jamies_fortune": "JamiesFortune",
-    "aegis": "AP",
 }
 
 # file (relative to Lua/ or to the owner's folder) -> owner key
@@ -58,12 +57,11 @@ OWNERS = {
     "blib2_discord_ranks.txt": "blib2",
     "blib2_items.txt": "blib2",
     "blib2_item_icons.zip": "blib2",         # put there by hand (item_catalog.py)
-    "BLib2/mods/blib2/leaderboards.json": "blib2",
+    "BLib2/mods/blib2/leaderboards/index.json": "blib2",   # its other files: the same folder (lb_sync.py)
     "BLib2/mods/barangaytales2/progression.json": "blib2",
     "player-death-logging.log": "blib2_admin",
     "JamiesCollapse_discord.log": "jamies_collapse",
     "JamiesFortune_JackpotLog.txt": "jamies_fortune",
-    "Aegis/Player/stats.txt": "aegis",
 }
 
 MODES = ("auto", "lua", "mod_storage")
@@ -82,7 +80,7 @@ def _join(*parts: str) -> str:
 
 
 def parse_ids(text: str | None) -> dict:
-    """'blib2=blib2-wip, aegis=AP' -> {"blib2": "blib2-wip", "aegis": "AP"} (unknown keys dropped)."""
+    """'blib2=blib2-wip, jeeves=X' -> {"blib2": "blib2-wip", "jeeves": "X"} (unknown keys dropped)."""
     out = {}
     for part in (text or "").split(","):
         key, sep, value = part.partition("=")
