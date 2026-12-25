@@ -41,3 +41,6 @@ blib2_item_icons.zip
 
 # Runtime lock file (bot PID)
 *.lock
+
+# Survivor studio: designs and pictures made with the game's and mods' art (scripts/survivor_studio.py)
+bot/studio/

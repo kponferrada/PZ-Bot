@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Survivor studio</title>
+<style>
+@font-face{font-family:Oswald;src:url(/oswald.ttf);font-weight:200 700}
+@font-face{font-family:Slab;src:url(/slab.ttf);font-weight:700}
+:root{--wood:#1d1613;--deep:#140f0d;--panel:#2a201b;--edge:#46362c;--paper:#e8dcc2;--soft:#b5a38a;--ink:#221e1b;--red:#a3231f;--gold:#e0a53a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:grid;grid-template:auto 1fr/minmax(300px,360px) minmax(320px,1fr) minmax(270px,320px);background:var(--wood);color:var(--paper);font:15px/1.4 system-ui,sans-serif}
+header{grid-column:1/-1;display:flex;gap:10px;align-items:center;padding:10px 16px;background:var(--deep);border-bottom:3px solid var(--red);flex-wrap:wrap}
+h1{font:700 21px Slab,serif;margin:0 auto 0 0}
+h2{font:600 16px Oswald,sans-serif;margin:20px 0 8px;color:var(--gold)}
+h2:first-child{margin-top:0}
+.side{overflow:auto;padding:16px;background:var(--panel);min-height:0}
+#left{border-right:1px solid var(--edge)}#right{border-left:1px solid var(--edge)}
+button,select,input{font:inherit;color:inherit;background:var(--deep);border:1px solid var(--edge);border-radius:3px;padding:6px 9px;min-width:0}
+button{cursor:pointer}button:hover{border-color:var(--soft)}
+button.go{background:var(--red);border-color:var(--red);color:#fff}
+button[aria-pressed=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+input[type=range]{padding:0;width:100%;accent-color:var(--gold);border:0;background:none}
+input[type=color]{padding:1px;width:34px;height:30px;flex:none}
+select{width:100%}
+label,.row{display:grid;grid-template-columns:78px 1fr;gap:8px;align-items:center;margin:6px 0}
+.with{display:flex;gap:6px}.with select{flex:1}
+.pair{display:flex;gap:6px;flex-wrap:wrap}.pair button{flex:1 0 auto}
+ul{list-style:none;margin:0;padding:0}
+#found{height:300px;overflow:auto;background:var(--deep);border:1px solid var(--edge);border-radius:3px;margin-top:6px}
+#found button{display:flex;justify-content:space-between;gap:8px;width:100%;border:0;border-radius:0;text-align:left;background:none;padding:5px 9px}
+#found button:hover,#found button:focus-visible{background:var(--edge)}
+#found small,.dim{color:var(--soft);font-size:13px}
+.on{background:var(--deep);border-left:3px solid var(--edge);padding:7px 9px;margin:5px 0}
+.on b{font-weight:600;flex:1;overflow-wrap:anywhere}
+.on .top{display:flex;gap:6px;align-items:start}
+.on .more{display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap}
+.on .more select{width:auto;flex:1 1 90px}
+.x{padding:1px 8px}
+main{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;padding:12px;
+ background:repeating-conic-gradient(#2c2420 0 25%,#251e1a 0 50%) 0 0/28px 28px}
+#stage.drag{cursor:grabbing}
+#stage img{max-width:100%;max-height:100%;object-fit:contain;pointer-events:none;user-select:none}
+#stage.card{cursor:default;background:var(--deep)}
+#say{min-height:34px;padding:7px 14px;background:var(--deep);color:var(--soft);font-size:14px}
+#say.bad{color:#ff9d8c}
+@media(max-width:900px){body{height:auto;grid-template:auto 65vh auto auto/1fr}main{grid-row:2}.side{border:0!important}}
+</style>
+</head>
+<body>
+<header>
+ <h1>Survivor studio</h1>
+ <select id="designs" aria-label="Open a design" style="width:190px"></select>
+ <input id="name" aria-label="Name of the design" placeholder="Name of the design" maxlength="48" size="20">
+ <button id="save">Save design</button>
+ <button id="export" class="go">Export picture</button>
+</header>
+<section class="side" id="left">
+ <h2>Add clothes</h2>
+ <div class="with"><input id="find" type="search" placeholder="Search by name" aria-label="Search clothes" style="flex:1"><select id="loc" aria-label="Body place" style="flex:1"></select></div>
+ <ul id="found"></ul>
+ <h2>Wearing</h2>
+ <ul id="worn"></ul>
+ <h2>Holding and carrying</h2>
+ <div class="with"><input id="thing" list="things" placeholder="Search a thing" aria-label="Thing to hold" style="flex:1"><datalist id="things"></datalist><select id="spot" aria-label="Where" style="flex:1"></select><button id="hold">Add</button></div>
+ <ul id="held"></ul>
+</section>
+<main>
+ <div id="stage" tabindex="0" role="img" aria-label="The survivor. Drag, or use the arrow keys, to turn."><img id="pic" alt=""></div>
+ <div id="say" role="status">Reading the closet...</div>
+</main>
+<section class="side" id="right">
+ <h2>Body</h2>
+ <div class="pair" id="sex"><button data-v="">Male</button><button data-v="1">Female</button></div>
+ <label>Skin<select id="skin"></select></label>
+ <div class="row"><span>Hair</span><span class="with"><select id="hair" aria-label="Hair"></select><input type="color" id="hairc" aria-label="Hair colour"></span></div>
+ <div class="row" id="beardrow"><span>Beard</span><span class="with"><select id="beard" aria-label="Beard"></select><input type="color" id="beardc" aria-label="Beard colour"></span></div>
+ <label>Blood<input type="range" id="blood" min="0" max="1" step=".05"></label>
+ <label>Dirt<input type="range" id="dirt" min="0" max="1" step=".05"></label>
+ <h2>Pose</h2>
+ <label>Pose<select id="pose"></select></label>
+ <label>Moment<input type="range" id="at" min="0" max="1" step=".02"></label>
+ <h2>Camera and light</h2>
+ <div class="pair" id="view"><button data-v="body">Whole body</button><button data-v="bust">Portrait</button></div>
+ <label>Turn<input type="range" id="yaw" min="-180" max="180" step="2"></label>
+ <label>Height<input type="range" id="pitch" min="-20" max="70" step="1"></label>
+ <label>Light<select id="light"></select></label>
+ <label>Backdrop<select id="backdrop"></select></label>
+ <h2>Try it on a card</h2>
+ <div class="pair" id="cards"></div>
+ <p class="dim">Names and figures on the card are samples. Export keeps what you are looking at.</p>
+ <h2>Start again</h2>
+ <div class="pair"><button id="random">Random outfit</button><button id="bare">Undress</button></div>
+</section>
+<script>
+"use strict";
+const $=i=>document.getElementById(i),make=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const hex=c=>"#"+c.map(v=>Math.round(v*255).toString(16).padStart(2,"0")).join(""),rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+let C,by={},look,stage={pose:"Standing",at:0,yaw:20,pitch:4,view:"body",light:"studio",backdrop:"Clear"},card="",busy=false,again=false,sharp=0;
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const PLACE={tshirt:"T-shirt",shortsleeveshirt:"Short-sleeved shirt",tanktop:"Tank top",fullhat:"Full hat",jackethat:"Jacket, hood up",jackethatbulky:"Bulky jacket, hood up",jacketbulky:"Bulky jacket",jacketdown:"Jacket, hood down",sweaterhat:"Hoodie, hood up",pantsextra:"Dungarees",torsoextravest:"Vest",torsoextravestbullet:"Bulletproof vest",torsoextra:"Apron or extra",maskeyes:"Mask over eyes",maskfull:"Full mask",fullsuit:"Full suit",fullsuithead:"Full suit with head",shortsshort:"Short shorts",shortpants:"Shorts",neck:"Neck",beltextra:"Holster",zeddmg:"Zombie damage"};
+const place=l=>PLACE[l]||C.places[l]||cap(l);
+function say(t,bad){$("say").textContent=t;$("say").classList.toggle("bad",!!bad)}
+async function call(path,body){
+ const r=await fetch("/api/"+path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
+ if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||"The studio did not answer.");
+ return r;
+}
+const ask=()=>({look,...stage});
+// one picture at a time; the newest wish wins, and a sharp one follows when the hands are still
+async function show(fine){
+ clearTimeout(sharp);
+ if(busy){again=true;return}
+ busy=true;
+ try{
+  const r=await(card?call("card",{...ask(),card}):call("render",{...ask(),size:fine?"sharp":"preview"}));
+  const url=URL.createObjectURL(await r.blob()),old=$("pic").src;
+  $("pic").src=url;if(old)setTimeout(()=>URL.revokeObjectURL(old),500);
+  if(!again)say(card?"Sample card with this survivor.":"Drag the survivor to turn. "+look.worn.length+" clothes on.");
+ }catch(e){say(e.message,true)}
+ busy=false;
+ if(again){again=false;show()}else if(!fine&&!card)sharp=setTimeout(()=>show(true),500);
+}
+function options(e,list,value,none){e.replaceChildren(...(none?[new Option(none,"")]:[]),...list.map(v=>Array.isArray(v)?new Option(v[1],v[0]):new Option(v,v)));e.value=value??""}
+const press=(id,v)=>{for(const b of $(id).children)b.setAttribute("aria-pressed",b.dataset.v===v)};
+const sex=()=>look.female?"female":"male";
+const most=o=>Math.max(0,...Object.values(o||{}));
+function fill(){
+ press("sex",look.female?"1":"");press("view",stage.view);press("cards",card);
+ $("stage").classList.toggle("card",!!card);
+ options($("skin"),C.skins.filter(s=>s.toLowerCase().startsWith(sex())).map((s,i)=>[s,"Tone "+(i+1)]),look.skin);
+ const spaced=s=>s.replace(/([a-z])([A-Z])/g,"$1 $2");
+ options($("hair"),C.hair[sex()].map(s=>[s,spaced(s)]),look.hair?.style,"None");
+ options($("beard"),C.beards.map(s=>[s,spaced(s)]),look.beard?.style,"None");
+ $("beardrow").hidden=look.female;$("beardrow").style.display=look.female?"none":"";
+ $("hairc").value=hex(look.hair?.color||[.2,.13,.09]);$("beardc").value=hex(look.beard?.color||look.hair?.color||[.2,.13,.09]);
+ $("blood").value=most(look.blood);$("dirt").value=most(look.dirt);
+ for(const k of["pose","at","yaw","pitch","light","backdrop"])$(k).value=stage[k];
+ worn();held();search();
+}
+function search(){
+ const q=$("find").value.trim().toLowerCase().split(/\s+/),l=$("loc").value,s=look.female?"f":"m";
+ const hits=C.clothes.filter(c=>(!l||c.loc===l)&&c.sexes.includes(s)&&q.every(w=>(c.name+" "+c.type).toLowerCase().includes(w)));
+ $("found").replaceChildren(...hits.slice(0,250).map(c=>make("li",{},make("button",{title:c.type,onclick:()=>wear(c)},c.name,make("small",{textContent:place(c.loc)})))));
+ if(!hits.length)$("found").append(make("li",{className:"dim",style:"padding:9px",textContent:"Nothing by that name here."}));
+ if(hits.length>250)$("found").append(make("li",{className:"dim",style:"padding:9px",textContent:`${hits.length-250} more: search to narrow it down.`}));
+}
+function wear(c,quiet){
+ const off=look.worn.filter(w=>{const o=by[w.type];return o.loc===c.loc||C.apart.has(o.loc+"|"+c.loc)});
+ look.worn=look.worn.filter(w=>!off.includes(w));look.worn.push({type:c.type});
+ const at=t=>{const i=C.order.indexOf(by[t].loc);return i<0?C.order.indexOf("back")-.5:i};
+ look.worn.sort((a,b)=>at(a.type)-at(b.type));
+ if(quiet)return;
+ worn();show();
+}
+function worn(){
+ $("worn").replaceChildren(...look.worn.map(w=>{
+  const c=by[w.type],more=make("div",{className:"more"});
+  for(const k of["tex","base"])if(c[k]>1&&(k==="tex"||c.tex<2)){const s=make("select",{ariaLabel:"Pattern",onchange:()=>{w[k]=+s.value;show()}});
+   s.append(...Array.from({length:c[k]},(_,i)=>new Option("Pattern "+(i+1),i)));s.value=w[k]||0;more.append(s)}
+  const t=make("input",{type:"color",title:"Dye",ariaLabel:"Dye "+c.name,value:hex(w.tint||[1,1,1]),oninput:()=>{w.tint=rgb(t.value);show()}});more.append(t);
+  if(/shirt|tank|sweater|jacket/i.test(c.loc)&&C.decals.length){const d=make("select",{ariaLabel:"Print",onchange:()=>{w.decal=d.value||undefined;show()}});options(d,C.decals.map(v=>[v,v.replace(/DECAL$/,"").replace(/_/g," ")]),w.decal,"No print");more.append(d)}
+  return make("li",{className:"on"},make("div",{className:"top"},make("b",{textContent:c.name}),make("small",{className:"dim",textContent:place(c.loc)}),
+   make("button",{className:"x",textContent:"Remove",ariaLabel:"Remove "+c.name,onclick:()=>{look.worn=look.worn.filter(v=>v!==w);worn();show()}})),more)}));
+ if(!look.worn.length)$("worn").append(make("li",{className:"dim",textContent:"Nothing yet. Pick from the list above."}));
+}
+const where=s=>s==="primary"?"Right hand":s==="secondary"?"Left hand":cap(s.replace(/_/g," "));
+function held(){
+ $("held").replaceChildren(...look.held.map(h=>make("li",{className:"on"},make("div",{className:"top"},make("b",{textContent:C.held.find(c=>c.type===h.type)?.name||h.type}),
+  make("small",{className:"dim",textContent:where(h.at)}),make("button",{className:"x",textContent:"Remove",onclick:()=>{look.held=look.held.filter(v=>v!==h);held();show()}})))));
+}
+const EVEN=["Chest","Stomach","Head","Neck","HandL","HandR","LArmL","LArmR","UArmL","UArmR","ULegL","ULegR","LLegL","LLegR","Back"];
+function stain(k,v){const o=v>0?Object.fromEntries(EVEN.map((p,i)=>[p,+(v*(i%3===1?.55:1)).toFixed(2)])):{};look[k]={...o};for(const w of look.worn)w[k]={...o}}
+function random(){
+ const any=l=>l[Math.floor(Math.random()*l.length)],s=look.female?"f":"m",of=(...l)=>C.clothes.filter(c=>l.includes(c.loc)&&c.sexes.includes(s)&&c.type.startsWith("Base."));
+ look.worn=[];look.held=[];
+ look.skin=any(C.skins.filter(v=>v.toLowerCase().startsWith(sex())));look.hair={style:any(C.hair[sex()]),color:any([[.1,.07,.05],[.3,.18,.1],[.55,.4,.2],[.35,.12,.06]])};
+ look.beard=look.female||Math.random()<.5?undefined:{style:any(C.beards),color:look.hair.color};
+ for(const[p,l]of[[1,["shoes"]],[1,["pants"]],[1,["tshirt","shirt","shortsleeveshirt"]],[.6,["jacket","sweater"]],[.4,["hat"]],[.4,["back"]]]){const c=Math.random()<p&&any(of(...l));if(c)wear(c,true)}
+}
+function change(k,f){$(k).addEventListener("input",()=>{f($(k).value);show()})}
+async function start(){
+ try{C=await(await call("catalog")).json()}catch(e){return say(e.message,true)}
+ C.apart=new Set(C.apart);for(const c of C.clothes)by[c.type]=c;
+ const twin={};for(const c of C.clothes){const k=c.name+"|"+c.loc;(twin[k]=twin[k]||[]).push(c)}
+ for(const l of Object.values(twin))if(l.length>1)for(const c of l)c.name+=" ("+c.type.split(".").pop().replace(/_/g," ")+")";
+ look={female:false,skin:C.skins.find(s=>s.startsWith("Male")),hair:{style:"Messy",color:[.16,.1,.07]},worn:[],held:[],blood:{},dirt:{}};
+ for(const t of["Base.Tshirt_White","Base.Trousers_Denim","Base.Shoes_ArmyBoots"])if(by[t])wear(by[t],true);
+ options($("loc"),[...new Set(C.clothes.map(c=>c.loc))].map(l=>[l,place(l)]).sort((a,b)=>a[1].localeCompare(b[1])),"","Every place");
+ options($("pose"),C.poses);options($("light"),C.lights.map(l=>[l,cap(l)]));options($("backdrop"),C.backdrops);options($("spot"),C.spots.map(s=>[s,where(s)]),"primary");
+ options($("designs"),C.designs,"","Open a design");
+ $("things").append(...C.held.map(h=>make("option",{value:h.name,label:h.type})));
+ $("cards").append(...[["","No card"],["memorial","Memorial"],["milestone","Milestone"],["id","ID"],["resident","Record"]].map(([v,t])=>{const b=make("button",{textContent:t,onclick:()=>{card=v;press("cards",v);$("stage").classList.toggle("card",!!v);show()}});b.dataset.v=v;return b}));
+ $("find").oninput=$("loc").onchange=search;
+ for(const b of $("sex").children)b.onclick=()=>{look.female=!!b.dataset.v;look.skin=C.skins.find(s=>s.toLowerCase().startsWith(sex()));if(!C.hair[sex()].includes(look.hair?.style))look.hair={style:look.female?"PonyTail":"Messy",color:look.hair?.color||[.2,.13,.09]};
+  look.worn=look.worn.filter(w=>by[w.type].sexes.includes(look.female?"f":"m"));fill();show()};
+ for(const b of $("view").children)b.onclick=()=>{stage.view=b.dataset.v;press("view",stage.view);show()};
+ change("skin",v=>look.skin=v);
+ for(const k of["hair","beard"]){change(k,v=>look[k]=v?{style:v,color:rgb($(k+"c").value)}:undefined);change(k+"c",v=>{if(look[k])look[k].color=rgb(v)})}
+ change("blood",v=>stain("blood",+v));change("dirt",v=>stain("dirt",+v));
+ for(const k of["pose","light","backdrop"])change(k,v=>stage[k]=v);
+ for(const k of["at","yaw","pitch"])change(k,v=>stage[k]=+v);
+ $("hold").onclick=()=>{const t=$("thing").value.trim().toLowerCase(),h=C.held.find(c=>c.name.toLowerCase()===t||c.type.toLowerCase()===t)||C.held.find(c=>t&&c.name.toLowerCase().includes(t));
+  if(!h)return say("Pick a thing from the list first.",true);
+  look.held=look.held.filter(v=>v.at!==$("spot").value);look.held.push({at:$("spot").value,type:h.type});$("thing").value="";held();show()};
+ $("thing").onkeydown=e=>{if(e.key==="Enter")$("hold").click()};
+ $("bare").onclick=()=>{look.worn=[];look.held=[];fill();show()};
+ $("random").onclick=()=>{random();fill();show()};
+ $("save").onclick=async()=>{try{const r=await(await call("save",{...ask(),name:$("name").value})).json();options($("designs"),r.designs,r.saved,"Open a design");say("Saved as "+r.saved+".")}catch(e){say(e.message,true)}};
+ $("designs").onchange=async()=>{const n=$("designs").value;if(!n)return;try{const d=await(await call("open",{name:n})).json();look=d.look;stage=d.stage;$("name").value=n;fill();show()}catch(e){say(e.message,true)}};
+ $("export").onclick=async()=>{const b=$("export");b.disabled=true;say("Drawing the large picture...");try{const r=await(await call("export",{...ask(),card,name:$("name").value||"survivor"})).json();say("Picture kept: "+r.file)}catch(e){say(e.message,true)}b.disabled=false};
+ const turn=(dx,dy)=>{stage.yaw=((stage.yaw+dx+540)%360)-180;stage.pitch=Math.max(-20,Math.min(70,stage.pitch+dy));$("yaw").value=stage.yaw;$("pitch").value=stage.pitch;show()};
+ let from=null;const st=$("stage");
+ st.onpointerdown=e=>{if(card)return;from=[e.clientX,e.clientY];st.setPointerCapture(e.pointerId);st.classList.add("drag")};
+ st.onpointermove=e=>{if(!from)return;turn((e.clientX-from[0])*.6,(e.clientY-from[1])*.25);from=[e.clientX,e.clientY]};
+ st.onpointerup=st.onpointercancel=()=>{from=null;st.classList.remove("drag")};
+ st.onkeydown=e=>{const d={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(d&&!card){e.preventDefault();turn(...d)}};
+ fill();show();
+}
+start();
+</script>
+</body>
+</html>

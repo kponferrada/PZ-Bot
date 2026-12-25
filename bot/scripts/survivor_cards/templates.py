@@ -299,7 +299,7 @@ def resident(d, shots):
         if good or bad:
             s.text(x, y, "Traits", 31, RED)
             y += 38
-            free = (1164 - y) // 34
+            free = (1168 - y) // 34
             keep = max(1, free - 1) if good and bad else free  # a line is left for the bad ones
             for words, col, most in ((good, GREEN, keep), (bad, RED, free)):
                 rows = lines(words)
