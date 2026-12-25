@@ -1,5 +1,6 @@
 """draft_cards.py: drafts of the survivor cards, for a decision, not for the running bot. Every name and figure is a
-sample. The people come from pictures made by `look_render.py` (never committed: they show the game's and mods' art).
+sample. The look is the bot's own poster and registry art: paper, paint, tape and stamps of the barangay. The people
+come from pictures made by `look_render.py` (never committed: they show the game's and mods' art).
 
     python draft_cards.py <folder with the renders> <folder for the cards> [card ...]
 """
@@ -12,16 +13,19 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 BOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BOT))
 from ranks import RANKS  # noqa: E402
 
-FONTS = {"t": "Anton-Regular.ttf", "o": "Oswald.ttf", "m": "IBMPlexMono-Bold.ttf", "n": "NotoSans-Bold.ttf"}
-CREAM, DIM, INK = (240, 232, 216), (168, 164, 156), (14, 13, 12)
+FONTS = {"t": "Anton-Regular.ttf", "o": "Oswald.ttf", "m": "IBMPlexMono-Bold.ttf", "s": "RobotoSlab-Bold.ttf",
+         "h": "PermanentMarker-Regular.ttf"}
+INK, SOFT, CREAM, RED = (30, 26, 24), (92, 80, 68), (240, 228, 204), (150, 28, 26)
 FUEL, SPARK, CINDER, FLAME, BLAZE, INFERNO = (RANKS[i].rgb for i in range(1, 7))
-AMBER = (240, 176, 84)
+ART = Path(".")
+STATION, ON_AIR = "BARANGAY RADIO", "98.6 MHz"          # as Barangay Siege's calls name it (BSiege/Text.lua, radio)
 
 
 def mix(a, b, t):
@@ -36,39 +40,116 @@ def font(key, size):
     return f
 
 
-def rounded(size, radius):
-    m = Image.new("L", (size[0] * 2, size[1] * 2), 0)
-    ImageDraw.Draw(m).rounded_rectangle((0, 0, size[0] * 2 - 1, size[1] * 2 - 1), radius * 2, fill=255)
-    return m.resize(size, Image.LANCZOS)
+def art(name):
+    return Image.open(ART / f"{name}.png").convert("RGBA")
 
 
-def glow_field(size, colour, at, reach, power=1.0):
-    """A soft light on nothing: RGBA."""
-    w, h = max(1, size[0] // 8), max(1, size[1] // 8)
-    a = Image.new("L", (w, h), 0)
-    r = reach / 8
-    ImageDraw.Draw(a).ellipse((at[0] / 8 - r * .5, at[1] / 8 - r * .5, at[0] / 8 + r * .5, at[1] / 8 + r * .5),
-                              fill=round(255 * min(1, power)))
-    a = a.filter(ImageFilter.GaussianBlur(r * .35)).resize(size, Image.BICUBIC)
-    out = Image.new("RGBA", size, colour + (0,))
-    out.putalpha(a)
-    return out
+def tidy(im):
+    return im.crop(im.getchannel("A").getbbox())
 
 
-class Card:
-    def __init__(self, w, h, ground):
-        self.im = Image.new("RGB", (w, h), ground)
-        self.d = ImageDraw.Draw(self.im, "RGBA")
-        self.w, self.h = w, h
+def tool(name):
+    """A weapon, lying across its place."""
+    return tidy(tidy(art(name)).rotate(-45, expand=True, resample=Image.BICUBIC))
 
-    def light(self, colour, at, reach, power=.6):
-        g = glow_field(self.im.size, colour, at, reach, power)
-        self.im.paste(g, (0, 0), g)
+
+# ---- material ---------------------------------------------------------------------------------------------------------
+
+def noise(w, h, grain, seed):
+    """Smooth random spots, about -1 to 1."""
+    rng = np.random.default_rng(seed)
+    small = rng.normal(0, 1, (max(2, h // grain + 2), max(2, w // grain + 2))).astype(np.float32)
+    return np.asarray(Image.fromarray(small, "F").resize((w, h), Image.BICUBIC), np.float32) * .6
+
+
+def wood(w, h, seed=1):
+    """Dark boards."""
+    rng = np.random.default_rng(seed)
+    a = np.zeros((h, w), np.float32)
+    x = 0
+    while x < w:
+        bw = int(rng.integers(130, 210))
+        a[:, x:x + bw] = rng.uniform(-.25, .25)
+        a[:, max(0, x - 3):x + 3] = -2.4
+        x += bw
+    fibre = np.asarray(Image.fromarray(rng.normal(0, 1, (h // 60 + 2, w // 2)).astype(np.float32), "F")
+                       .resize((w, h), Image.BICUBIC), np.float32)
+    a += fibre * .28 + noise(w, h, 90, seed + 1) * .3
+    base = np.array((52, 40, 32), np.float32)
+    return Image.fromarray(np.clip(base * (1 + a[..., None] * .5), 6, 255).astype(np.uint8), "RGB")
+
+
+def paper(w, h, seed=1, tone=(217, 201, 173), torn=7, stains=2):
+    """A sheet with worn edges: RGBA."""
+    rng = np.random.default_rng(seed)
+    n = noise(w, h, 220, seed) * .5 + noise(w, h, 40, seed + 1) * .3 + rng.normal(0, .25, (h, w))
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    edge = np.minimum(np.minimum(xx, w - 1 - xx), np.minimum(yy, h - 1 - yy))
+    rough = noise(w, h, 46, seed + 3) * torn + noise(w, h, 9, seed + 4) * torn * .5 + torn
+    dark = np.exp(-np.maximum(edge - rough, 0) / 26) * .30
+    for _ in range(stains):
+        cx, cy, r = rng.uniform(0, w), rng.uniform(0, h), rng.uniform(60, 170)
+        d = np.hypot(xx - cx, yy - cy)
+        dark += np.exp(-((d - r) / 5) ** 2) * .07 + (d < r) * .025
+    v = np.array(tone, np.float32) * (1 + n[..., None] * .045) * (1 - dark[..., None] * np.array((.8, 1.0, 1.25), np.float32))
+    a = np.clip((edge - rough) * .8 + .5, 0, 1) * 255
+    return Image.fromarray(np.dstack([np.clip(v, 0, 255), a]).astype(np.uint8), "RGBA")
+
+
+def worn(mask, seed, much=.5):
+    """A stamp's or a brush's mask, with places where the ink did not take."""
+    w, h = mask.size
+    n = noise(w, h, 5, seed) + noise(w, h, 26, seed + 1) * .8
+    return ImageChops.multiply(mask, Image.fromarray((np.clip((n + 1.25 - much) * 2.4, 0, 1) * 255).astype(np.uint8), "L"))
+
+
+def brush(w, h, seed=1, ragged=16):
+    """The shape of a broad stroke of paint."""
+    n1 = noise(w, h, 12, seed)
+    rows = np.repeat(np.random.default_rng(seed + 9).normal(0, 1, (h // 4 + 1, 1)), 4, 0)[:h]
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    side = np.minimum(xx, w - 1 - xx) - ragged * (1.2 + rows.astype(np.float32) + n1 * .7)
+    top = np.minimum(yy, h - 1 - yy) - 3 - noise(w, h, 60, seed + 2) * 4 - n1 * 1.6
+    return Image.fromarray((np.clip(np.minimum(side, top) * .7, 0, 1) * 255).astype(np.uint8), "L")
+
+
+@lru_cache(maxsize=4)
+def _poster(name):
+    return Image.open(BOT / "assets" / name).convert("RGB")
+
+
+def printed(name, box, ground=178, soft=26):
+    """A part of our own poster art as ink alone, fading out at its edges: RGB to multiply with a sheet."""
+    a = np.asarray(_poster(name).crop(box), np.float32) / np.array((ground, ground * .92, ground * .80))
+    h, w = a.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    edge = np.minimum(np.minimum(xx, w - 1 - xx), np.minimum(yy, h - 1 - yy))
+    keep = np.clip(edge / soft, 0, 1)[..., None] if soft else 1
+    return Image.fromarray((np.clip(1 - (1 - np.clip(a, 0, 1)) * keep, 0, 1) * 255).astype(np.uint8), "RGB")
+
+
+POSTER, FORM = "reputation-board.png", "death-certificate.png"
+TOWER, TOWN, NAMEPLATE = (POSTER, (842, 48, 992, 244)), (POSTER, (262, 1262, 778, 1424)), (POSTER, (492, 108, 846, 218))
+SEAL, HANDLINE = (FORM, (1306, 806, 1500, 996)), (POSTER, (302, 36, 462, 168))
+BADGE = (POSTER, (58, 38, 294, 264))
+
+
+# ---- a sheet to work on ---------------------------------------------------------------------------------------------
+
+class Sheet:
+    def __init__(self, im):
+        self.im = im
+        self.d = ImageDraw.Draw(im)
+        self.w, self.h = im.size
+
+    @property
+    def rgb(self):
+        return self.im.mode == "RGB"
 
     def width(self, text, size, f="o", gap=0):
         return self.d.textlength(text, font=font(f, size)) + gap * max(0, len(text) - 1)
 
-    def text(self, x, y, text, size, fill=CREAM, f="o", a="l", gap=0, max_w=None, glow=None):
+    def text(self, x, y, text, size, fill=INK, f="o", a="l", gap=0, max_w=None):
         """`y` is the middle of the capitals; a: l, m, r. A long text gets smaller. -> the width"""
         while max_w and self.width(text, size, f, gap) > max_w and size > 10:
             size -= 1
@@ -77,453 +158,369 @@ class Card:
         fo = font(f, size)
         top, bottom = fo.getbbox("H", anchor="ls")[1::2]
         base = y - (top + bottom) / 2
-        if glow:
-            g = Image.new("L", self.im.size, 0)
-            ImageDraw.Draw(g).text((x, base), text, font=fo, fill=230, anchor="ls")
-            g = g.filter(ImageFilter.GaussianBlur(size * .22))
-            self.im.paste(glow, (0, 0), g.point(lambda v: round(v * .8)))
-        if gap:
-            for ch in text:
-                self.d.text((x, base), ch, font=fo, fill=fill, anchor="ls")
-                x += self.d.textlength(ch, font=fo) + gap
-        else:
-            self.d.text((x, base), text, font=fo, fill=fill, anchor="ls")
+        for ch in (text if gap else [text]):
+            self.d.text((x, base), ch, font=fo, fill=fill, anchor="ls")
+            x += self.d.textlength(ch, font=fo) + gap
         return w
 
-    def box(self, x, y, w, h, fill=None, r=14, line=None, lw=2):
+    def hand(self, x, y, text, size, fill=INK, turn=2, a="l", max_w=None):
+        """Written with a marker, a little askew."""
+        while max_w and self.width(text, size, "h") > max_w:
+            size -= 1
+        w = round(self.width(text, size, "h")) + 20
+        t = Image.new("L", (w, size * 2), 0)
+        ImageDraw.Draw(t).text((10, size), text, font=font("h", size), fill=235, anchor="lm")
+        t = t.rotate(turn, expand=True, resample=Image.BICUBIC)
+        x -= {"l": 0, "m": t.width / 2, "r": t.width}[a]
+        self.im.paste(fill, (round(x), round(y - t.height / 2)), t)
+
+    def stroke(self, x, y, w, h, colour, seed=1, ragged=16):
         x, y, w, h = map(round, (x, y, w, h))
-        m = rounded((w, h), r)
-        if line:
-            self.im.paste(Image.new("RGB", (w, h), line[:3]), (x, y), m)
-            inner = (w - 2 * lw, h - 2 * lw)
-            self.im.paste(Image.new("RGB", inner, fill or INK), (x + lw, y + lw), rounded(inner, max(1, r - lw)))
-        else:
-            a = fill[3] if len(fill) > 3 else 255
-            self.im.paste(Image.new("RGB", (w, h), fill[:3]), (x, y), m.point(lambda v: v * a // 255))
+        self.im.paste(colour, (x, y), worn(brush(w, h, seed, ragged), seed + 5, -.22))
 
-    def frame(self, x, y, w, h, colour, ground, r=34, lw=11):
-        """A panel with a border that goes from light to dark, and a light round it."""
-        halo = Image.new("L", self.im.size, 0)
-        ImageDraw.Draw(halo).rounded_rectangle((x, y, x + w, y + h), r, fill=150)
-        self.im.paste(colour, (0, 0), halo.filter(ImageFilter.GaussianBlur(26)).point(lambda v: v * 2 // 5))
-        across, down = Image.linear_gradient("L").rotate(90).resize((w, h)), Image.linear_gradient("L").resize((w, h))
-        ramp = Image.blend(ImageChops.invert(across), down, .55)
-        band = Image.composite(Image.new("RGB", (w, h), mix(colour, INK, .55)),
-                               Image.new("RGB", (w, h), mix(colour, (255, 255, 255), .35)), ramp)
-        self.im.paste(band, (x, y), rounded((w, h), r))
-        self.im.paste(Image.new("RGB", (w - 2 * lw, h - 2 * lw), ground), (x + lw, y + lw),
-                      rounded((w - 2 * lw, h - 2 * lw), r - lw))
+    def rule(self, x0, y, x1, colour=(120, 104, 86), width=2):
+        self.d.line((x0, y, x1, y), fill=colour, width=width)
 
-    def picture(self, im, x, y, w, h, r=16, line=None, lw=3, ground=None, anchor=(.5, 1.0), fit="cover", glow=None):
-        """A picture with clear ground in a window."""
-        x, y, w, h = map(round, (x, y, w, h))
-        back = Image.new("RGB", (w, h), ground or INK)
-        if glow:
-            g = glow_field((w, h), glow, (w / 2, h * .45), max(w, h) * .95, .75)
-            back.paste(g, (0, 0), g)
-        k = max(w / im.width, h / im.height) if fit == "cover" else min(w / im.width, h / im.height)
-        p = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
-        back.paste(p, (round((w - p.width) * anchor[0]), round((h - p.height) * anchor[1])), p if p.mode == "RGBA" else None)
-        if line:
-            self.box(x - lw, y - lw, w + 2 * lw, h + 2 * lw, line, r + lw)
-        self.im.paste(back, (x, y), rounded((w, h), r))
+    def ink(self, piece, x, y, w=None, fade=1.0):
+        """Our printed art, as ink on this sheet."""
+        im = printed(*piece)
+        if w:
+            im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
+        if fade < 1:
+            im = Image.blend(Image.new("RGB", im.size, (255, 255, 255)), im, fade)
+        x, y = round(x), round(y)
+        box = (x, y, x + im.width, y + im.height)
+        self.im.paste(ImageChops.multiply(self.im.crop(box).convert("RGB"), im), (x, y),
+                      self.im.crop(box).getchannel("A") if not self.rgb else None)
 
-    def bar(self, x, y, w, h, part, colour, track=(44, 42, 42)):
-        self.box(x, y, w, h, track, h // 2)
-        if part > 0:
-            self.box(x, y, max(h, w * min(1, part)), h, colour, h // 2)
+    def badge(self, x, y, size):
+        im = _poster(POSTER).crop(BADGE[1]).resize((size, round(size * 226 / 236)), Image.LANCZOS)
+        m = Image.new("L", (im.width * 3, im.height * 3), 0)
+        ImageDraw.Draw(m).ellipse((6, 6, im.width * 3 - 8, im.height * 3 - 8), fill=255)
+        self.im.paste(im, (round(x), round(y)), m.resize(im.size, Image.LANCZOS))
 
-    def segments(self, x, y, w, h, on, of, colour, track=(44, 40, 36), gap=6):
-        k = (w - gap * (of - 1)) / of
-        for i in range(of):
-            self.d.rectangle((x + i * (k + gap), y, x + i * (k + gap) + k, y + h), fill=colour if i < on else track)
+    def lay(self, piece, cx, cy, turn=0, shade=.55, off=(7, 10)):
+        """Put a sheet, photo or piece of tape on this one, with its shadow."""
+        p = piece.rotate(turn, expand=True, resample=Image.BICUBIC) if turn else piece
+        x, y = round(cx - p.width / 2), round(cy - p.height / 2)
+        if shade:
+            pad = 30
+            m = Image.new("L", (p.width + 2 * pad, p.height + 2 * pad), 0)
+            m.paste(p.getchannel("A"), (pad, pad))
+            m = m.filter(ImageFilter.GaussianBlur(9)).point(lambda v: round(v * shade))
+            self.im.paste((8, 6, 5), (x - pad + off[0], y - pad + off[1]), m)
+        self.im.paste(p, (x, y), p)
 
-    def chip(self, x, y, text, size, fill, ink=None, f="o", a="l", pad=12, h=None, line=None):
-        """`y` is the middle. -> its width"""
-        w, h = self.width(text, size, f) + 2 * pad, h or round(size * 1.5)
-        x -= {"l": 0, "m": w / 2, "r": w}[a]
-        self.box(x, y - h / 2, w, h, fill, 7, line)
-        ink = ink or (INK if sum(c * k for c, k in zip(fill, (.3, .59, .11))) > 118 else CREAM)
-        self.text(x + w / 2, y, text, size, ink, f, "m")
-        return w
+    def tape(self, cx, cy, w=130, h=40, turn=0, seed=1):
+        t = np.zeros((h, w, 4), np.float32)
+        t[..., :3] = np.array((214, 186, 128)) * (1 + noise(w, h, 14, seed)[..., None] * .07)
+        t[..., 3] = 205
+        zig = (np.abs(np.arange(h) % 8 - 4)).astype(int)
+        for i, z in enumerate(zig):
+            t[i, :z + 1, 3] = t[i, w - z - 1:, 3] = 0
+        self.lay(Image.fromarray(np.clip(t, 0, 255).astype(np.uint8), "RGBA"), cx, cy, turn, .25, (2, 3))
 
-    def hexagon(self, cx, cy, r, fill, line=CREAM):
-        s = 3
-        im = Image.new("L", (r * 2 * s + 8, r * 2 * s + 8), 0)
-        inner = im.copy()
-        for pic, k in ((im, r), (inner, r - 5)):
-            c = r * s + 4
-            ImageDraw.Draw(pic).polygon([(c + k * s * math.sin(math.radians(a)), c - k * s * math.cos(math.radians(a)))
-                                         for a in range(0, 360, 60)], fill=255)
-        size = (r * 2 + 3, r * 2 + 3)
-        for pic, colour in ((im, line), (inner, fill)):
-            self.im.paste(colour, (round(cx - r - 1), round(cy - r - 1)), pic.resize(size, Image.LANCZOS))
-
-    def logo(self, x, y, size):
-        with Image.open(BOT / "assets" / "pztlogo.png") as raw:
-            art = raw.convert("RGB").resize((size, size), Image.LANCZOS)
-        m = Image.new("L", (size * 3, size * 3), 0)
-        ImageDraw.Draw(m).ellipse((8, 8, size * 3 - 8, size * 3 - 8), fill=255)
-        self.im.paste(art, (round(x), round(y)), m.resize((size, size), Image.LANCZOS))
-
-    def icon(self, name, cx, cy, r, colour, ground=INK, lw=4):
-        """Our own small signs, drawn big and made small. r = half the size."""
-        s, c = 4, r * 4
-        im = Image.new("L", (c * 2, c * 2), 0)
+    def nail(self, cx, cy, r=12):
+        s = 4
+        im = Image.new("RGBA", (r * 2 * s, r * 2 * s), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
-        k = c / 100
+        d.ellipse((0, 0, r * 2 * s - 1, r * 2 * s - 1), fill=(92, 88, 84, 255))
+        d.ellipse((r * s * .3, r * s * .25, r * s * 1.4, r * s * 1.3), fill=(168, 164, 156, 255))
+        self.lay(im.resize((r * 2, r * 2), Image.LANCZOS), cx, cy, 0, .7, (3, 5))
 
-        def p(*xy):
-            return [c + v * k for v in xy]
-        lw_ = round(lw * s)
-        if name == "skull":
-            d.ellipse(p(-72, -88, 72, 42), fill=255)
-            d.rounded_rectangle(p(-42, 10, 42, 82), 12 * k, fill=255)
-            for sx in (-1, 1):
-                d.ellipse(p(*sorted((sx * 14, sx * 54))[:1], -34, sorted((sx * 14, sx * 54))[1], 12), fill=0)
-            d.polygon(p(0, 14, -12, 34, 12, 34), fill=0)
-            for x in (-16, 16):
-                d.line(p(x, 52, x, 84), fill=0, width=round(8 * k))
-        elif name == "sun":
-            d.pieslice(p(-46, -46, 46, 46), 180, 360, fill=255)
-            for a in range(180, 361, 30):
-                ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
-                d.line(p(62 * ca, 62 * sa, 90 * ca, 90 * sa), fill=255, width=lw_)
-            for y, w in ((12, 90), (36, 66), (60, 40)):
-                d.line(p(-w, y, w, y), fill=255, width=lw_)
-        elif name == "notes":
-            d.rounded_rectangle(p(-70, -58, 92, 30), 12 * k, outline=255, width=lw_)
-            d.rounded_rectangle(p(-96, -34, 66, 58), 12 * k, fill=255)
-            d.ellipse(p(-45, -18, 15, 42), fill=0)
-            for x in (-82, 38):
-                d.ellipse(p(x, 4, x + 16, 20), fill=0)
-        elif name == "flame":
-            for grow, sink, ink in ((1, 0, 255), (.5, 40, 0), (.3, 52, 255)):
-                edge = [(8, -96), (40, -40), (62, 10), (56, 58), (28, 86), (0, 92), (-28, 86), (-56, 58), (-60, 14), (-40, -22),
-                        (-26, 2), (-14, -40)]
-                out = []
-                for q in range(len(edge)):
-                    a, b, e, f = (edge[(q + o) % len(edge)] for o in (-1, 0, 1, 2))
-                    for t in (0, .25, .5, .75):
-                        out.append(tuple(.5 * (2 * b[z] + (e[z] - a[z]) * t + (2 * a[z] - 5 * b[z] + 4 * e[z] - f[z]) * t * t
-                                               + (3 * b[z] - a[z] - 3 * e[z] + f[z]) * t ** 3) for z in (0, 1)))
-                d.polygon([c + v * k for x, y in out for v in (x * grow, y * grow + sink)], fill=ink)
-        elif name == "glass":
-            for y in (-88, 72):
-                d.rounded_rectangle(p(-58, y, 58, y + 16), 6 * k, fill=255)
-            d.line(p(-44, -72, -44, -46, -8, 0, -44, 46, -44, 72), fill=255, width=lw_, joint="curve")
-            d.line(p(44, -72, 44, -46, 8, 0, 44, 46, 44, 72), fill=255, width=lw_, joint="curve")
-            d.polygon(p(-28, -44, 28, -44, 0, -8), fill=255)
-            d.polygon(p(-32, 68, 32, 68, 0, 30), fill=255)
-        elif name == "star":
-            d.polygon([v for i in range(10) for v in p((90 if i % 2 == 0 else 40) * math.sin(math.radians(36 * i)),
-                                                       -(90 if i % 2 == 0 else 40) * math.cos(math.radians(36 * i)))], fill=255)
-        elif name == "drop":
-            d.polygon(p(0, -90, 44, -8, -44, -8), fill=255)
-            d.ellipse(p(-52, -36, 52, 68), fill=255)
-        im = im.resize((r * 2, r * 2), Image.LANCZOS)
-        self.im.paste(colour, (round(cx - r), round(cy - r)), im)
+    def photo(self, im, cx, cy, w, h, turn=0, ground=(96, 90, 80), fit="cover", caption=None, tape=True, anchor=(.5, 1), seed=1):
+        """A print with a white edge."""
+        foot = 58 if caption else 16
+        p = paper(w + 32, h + 16 + foot, seed, (232, 224, 206), 2, 0)
+        win = Image.new("RGB", (w, h), ground)
+        lit = Image.new("L", (w // 8, h // 8), 0)
+        ImageDraw.Draw(lit).ellipse((w // 32, h // 40, w * 3 // 32, h // 10), fill=120)
+        win.paste(mix(ground, (255, 240, 210), .5), (0, 0), lit.filter(ImageFilter.GaussianBlur(w // 40)).resize((w, h)))
+        k = max(w / im.width, h / im.height) if fit == "cover" else min(w / im.width, h / im.height)
+        q = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+        win.paste(q, (round((w - q.width) * anchor[0]), round((h - q.height) * anchor[1])), q)
+        # an old print: warmer, and paler in the dark parts
+        a = np.asarray(win, np.float32)
+        a = a * .9 + np.array((26, 21, 14), np.float32) + noise(w, h, 3, seed + 7)[..., None] * 3
+        p.paste(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), (16, 16))
+        if caption:
+            Sheet(p).hand(p.width / 2, h + 16 + foot / 2, caption, 32, turn=0, a="m", max_w=w)
+        self.lay(p, cx, cy, turn)
+        if tape:
+            t = math.radians(turn)
+            self.tape(cx - math.sin(t) * p.height / 2, cy - math.cos(t) * p.height / 2 + 4, 120, 38, turn - 4, seed)
 
-    def scan(self, x, y, w, h, power=26):
-        """Lines of an old screen."""
-        m = Image.new("L", (round(w), round(h)), 0)
-        d = ImageDraw.Draw(m)
-        for i in range(0, round(h), 4):
-            d.line((0, i, w, i), fill=power)
-        self.im.paste((0, 0, 0), (round(x), round(y)), m)
+    def stamp(self, cx, cy, lines, size=44, colour=RED, turn=8, seed=3, much=.12):
+        """[line, smaller line ...] in a rubber stamp's frame."""
+        tmp = Sheet(Image.new("L", (10, 10)))
+        w = round(max(tmp.width(t, size if i == 0 else round(size * .56), "t" if i == 0 else "o", 2)
+                      for i, t in enumerate(lines))) + 56
+        h = round(size * 1.5 + (len(lines) - 1) * size * .84) + 30
+        s = Sheet(Image.new("L", (w, h), 0))
+        s.d.rounded_rectangle((3, 3, w - 4, h - 4), 12, outline=255, width=6)
+        s.d.rounded_rectangle((13, 13, w - 14, h - 14), 6, outline=255, width=2)
+        for i, t in enumerate(lines):
+            s.text(w / 2, 20 + size * .72 if i == 0 else 20 + size * (1.05 + .84 * i), t, size if i == 0 else round(size * .56), 255,
+                   "t" if i == 0 else "o", "m", 2)
+        m = worn(s.im, seed, much).rotate(turn, expand=True, resample=Image.BICUBIC)
+        self.im.paste(colour, (round(cx - m.width / 2), round(cy - m.height / 2)), m.point(lambda v: round(v * .88)))
 
-    def sample(self, x, y, size=22, a="r", colour=None):
-        self.text(x, y, "DRAFT · SAMPLE NAMES AND FIGURES", size, colour or DIM, "o", a, gap=1)
+    def patch(self, cx, cy, text, size, colour, w=None, seed=1):
+        """A place number on a dab of paint."""
+        w = w or round(self.width(text, size, "t")) + 44
+        h = round(size * 1.5)
+        self.stroke(cx - w / 2, cy - h / 2, w, h, colour, seed, 6)
+        light = sum(c * k for c, k in zip(colour, (.3, .59, .11))) > 135
+        self.text(cx, cy, text, size, INK if light else CREAM, "t", "m")
+
+    def meter(self, x, y, w, h, part, colour, seed=1):
+        self.d.rounded_rectangle((x, y, x + w, y + h), 4, outline=SOFT, width=2, fill=(196, 180, 152))
+        if part > 0:
+            self.stroke(x - 3, y - 2, max(26, w * part + 6), h + 5, colour, seed, 4)
+
+    def sample(self, x, y, a="r", fill=(190, 178, 158), size=22):
+        self.text(x, y, "DRAFT · SAMPLE NAMES AND FIGURES", size, fill, "o", a, 1)
 
 
-ART = Path(".")
+def on_wood(w, h, pw, ph, seed, tone=(217, 201, 173), at=None, turn=0, torn=8):
+    """A sheet nailed to boards. -> (card, the sheet to write on, a function that puts it up)"""
+    c, s = Sheet(wood(w, h, seed)), Sheet(paper(pw, ph, seed + 10, tone, torn))
 
-
-def art(name):
-    return Image.open(ART / f"{name}.png").convert("RGBA")
-
-
-def tidy(im):
-    """Without the empty edges."""
-    return im.crop(im.getchannel("A").getbbox())
-
-
-def tool(name):
-    """A weapon, lying across its little box."""
-    return tidy(tidy(art(name)).rotate(-45, expand=True, resample=Image.BICUBIC))
+    def up():
+        c.lay(s.im, *(at or (w / 2, h / 2)), turn, .8, (10, 14))
+        return c
+    return c, s, up
 
 
 def dollars(v):
     return f"${v:,.0f}"
 
 
-# ---- 1. in memory ---------------------------------------------------------------------------------------------------
+# ---- 1. a notice of death ---------------------------------------------------------------------------------------------
 
 def memorial():
-    W, H = 2000, 900
-    c = Card(W, H, (10, 8, 6))
-    c.light(AMBER, (270, 380), 1000, .22)
-    # the picture
-    c.box(44, 44, 460, 700, (20, 15, 9), 6, mix(AMBER, INK, .55), 3)
-    c.picture(art("mem"), 66, 66, 416, 656, 3, mix(AMBER, INK, .25), 3, (22, 15, 8), (.62, 1), glow=(120, 74, 28))
-    c.scan(66, 66, 416, 656, 34)
-    band = Image.new("RGBA", (520, 74), (12, 12, 13, 255))
-    bd = ImageDraw.Draw(band)
-    for y, col in ((0, (52, 52, 54)), (7, (34, 34, 36)), (66, (34, 34, 36)), (73, (0, 0, 0))):
-        bd.line((0, y, 520, y), fill=col + (255,), width=2)
-    band = band.rotate(45, expand=True, resample=Image.BICUBIC)
-    layer = Image.new("RGBA", (460, 700), (0, 0, 0, 0))
-    layer.paste(band, (105 - band.width // 2, 105 - band.height // 2), band)
-    c.im.paste(layer, (44, 44), layer)
-    # three candles, as on the graves at Undas
-    for x, tall in ((120, 74), (274, 112), (428, 60)):
-        base = 850
-        c.light((255, 170, 70), (x, base - tall - 18), 210, .62)
-        c.box(x - 40, base - 6, 80, 14, (70, 52, 34), 6)
-        c.box(x - 21, base - tall, 42, tall, (232, 214, 178), 7)
-        c.box(x - 21, base - tall, 12, tall, (200, 176, 136), 6)
-        c.d.line((x, base - tall, x, base - tall - 12), fill=(40, 26, 16), width=4)
-        c.icon("drop", x, base - tall - 32, 24, (255, 178, 66))
-        c.icon("drop", x, base - tall - 25, 12, (255, 240, 200))
-    # the panel
-    x0, x1 = 600, 1912
-    c.box(550, 44, 1406, 812, (17, 13, 9), 20, mix(AMBER, INK, .6), 3)
-    c.text(x0, 104, "RADYO TAMBAYAN", 46, AMBER, gap=6)
-    c.text(x0, 154, "SA ALAALA · IN MEMORY", 28, mix(AMBER, INK, .3), gap=4)
-    c.text(x1 - 98, 112, "98.7 FM", 38, AMBER, "m", "r")
-    for i in range(5):
-        c.d.rectangle((x1 - 78 + i * 17, 132 - (i + 1) * 9, x1 - 67 + i * 17, 132), fill=INFERNO if i == 0 else (62, 46, 28))
-    for i in range(0, 83):
-        c.d.line((x0 + i * 16, 190, x0 + i * 16, 206 if i % 5 else 214), fill=(82, 60, 34), width=2)
-    line = [(x0, 222), (x0 + 250, 222), (x0 + 268, 190), (x0 + 288, 250), (x0 + 306, 204), (x0 + 322, 222), (x1, 222)]
-    g = Image.new("L", c.im.size, 0)
-    ImageDraw.Draw(g).line(line, fill=255, width=9, joint="curve")
-    c.im.paste(INFERNO, (0, 0), g.filter(ImageFilter.GaussianBlur(8)))
-    c.d.line(line, fill=mix(INFERNO, (255, 255, 255), .15), width=4, joint="curve")
-    c.text(x0, 300, "HULING BIYAHE NI · THE LAST TRIP OF", 30, mix(INFERNO, (255, 255, 255), .2), gap=4)
-    c.text(x0, 392, "BERTO REYES", 124, AMBER, "t", glow=AMBER, max_w=740)
-    c.text(x0, 500, "WENT QUIET AFTER 24 DAYS 6 HOURS", 42, CREAM, max_w=740)
-    c.text(x0, 556, "14 SEP 1993 · 21:40 · MULDRAUGH", 31, mix(AMBER, INK, .25), gap=1, max_w=740)
-    for i, (icon, name, small, value, seg) in enumerate((
-            ("skull", "KILLS", "76 A DAY", "1,842", None), ("glass", "LONGER THAN", "OF 214 LIVES", "71%", 7),
-            ("drop", "INFECTED", "BITTEN, LEFT ARM", "YES", 10))):
-        y = 304 + i * 112
-        c.box(1376, y - 40, 80, 80, (28, 21, 13), 40, mix(AMBER, INK, .5), 3)
-        c.icon(icon, 1416, y, 23, AMBER if i < 2 else mix(INFERNO, (255, 255, 255), .15))
-        c.text(1478, y - 14, name, 34, CREAM, gap=1)
-        c.text(1478, y + 22, small, 25, mix(AMBER, INK, .25))
-        c.text(x1, y - 4, value, 54, AMBER if i < 2 else mix(INFERNO, (255, 255, 255), .15), "m", "r")
-        if seg:
-            c.segments(1478, y + 44, x1 - 1478, 9, seg, 10, AMBER if i < 2 else INFERNO)
-    c.box(x0, 634, x1 - x0, 104, (33, 24, 14), 12, mix(AMBER, INK, .5), 2)
-    c.box(x0 + 14, 646, 80, 80, (14, 11, 8), 10)
-    c.picture(tool("w_axe"), x0 + 20, 652, 68, 68, 8, ground=(14, 11, 8), fit="contain", anchor=(.5, .5))
-    c.text(x0 + 118, 686, "TRUSTED TO THE END", 30, mix(AMBER, INK, .2), gap=3)
-    c.text(x1 - 28, 686, "FIRE AXE · 1,204 KILLS", 46, AMBER, "m", "r", max_w=780)
-    c.box(x0, 758, x1 - x0, 70, (12, 9, 7), 10, (62, 46, 28), 2)
-    c.text(x0 + 24, 794, "> Bitten in Muldraugh. Took 1,842 of them along.", 31, AMBER, "m", max_w=900)
-    c.text(x1 - 24, 794, "9TH DEATH · BLAZE", 27, mix(AMBER, INK, .2), a="r")
-    c.sample(x1, 878, 20)
+    W, H = 1600, 1000
+    c, s, up = on_wood(W, H, 1530, 930, 3, (214, 200, 176))
+    s.ink(TOWN, 610, 660, 880, .20)
+    s.badge(44, 40, 150)
+    s.text(222, 84, "BARANGAY TAMBAYAN", 46, INK, "s")
+    s.text(222, 136, f"AS READ ON {STATION}, {ON_AIR}", 28, SOFT, gap=2)
+    s.stroke(560, 176, 930, 104, (26, 24, 24), 5, 20)
+    s.text(1025, 230, "SA ALAALA NI", 60, CREAM, "t", "m", 8)
+    s.text(1025, 368, "BERTO REYES", 138, INK, "t", "m", max_w=890)
+    s.hand(1025, 474, "24 days and 6 hours with us", 48, RED, 1.5, "m")
+    x0, x1 = 590, 1470
+    for i, (a, b) in enumerate((("DIED", "14 Sep 1993, 21:40, Muldraugh"), ("CAUSE", "Bitten on the left arm, infected"),
+                                ("WORK", "Carpenter, Sampaguita Street"))):
+        y = 546 + i * 56
+        s.text(x0, y, a, 30, SOFT, "o", gap=2)
+        s.text(x0 + 150, y, b, 35, INK, "s", max_w=x1 - x0 - 150)
+        s.rule(x0, y + 28, x1, (164, 146, 120))
+    for i, (v, n) in enumerate((("1,842", "zombies went first"), ("71%", "of 214 lives were shorter"))):
+        x = x0 + i * 270
+        s.text(x, 760, v, 76, INK, "t")
+        s.text(x, 822, n, 28, SOFT, max_w=250)
+    axe = tool("w_axe")
+    s.lay(axe.resize((130, round(130 * axe.height / axe.width)), Image.LANCZOS), 1200, 786, 0, .4)
+    s.text(1282, 762, "Fire axe", 40, INK, "s", max_w=190)
+    s.text(1282, 814, "1,204 kills, to the end", 27, SOFT, max_w=190)
+    up()
+    c.photo(art("mem"), 318, 520, 420, 500, 3, (92, 74, 52), anchor=(.62, 1), caption="Berto", seed=4)
+    # the black ribbon of a wake
+    q = 4
+    r = Image.new("RGBA", (120 * q, 190 * q), (0, 0, 0, 0))
+    d = ImageDraw.Draw(r)
+    for a, b, col, edge in (((92, 178), (38, 62), (18, 17, 18, 255), (58, 54, 54, 255)), ((28, 178), (82, 62), (30, 28, 29, 255), (74, 70, 70, 255))):
+        d.line([(v[0] * q, v[1] * q) for v in (a, b)], fill=edge, width=25 * q)
+        d.line([(v[0] * q, v[1] * q) for v in (a, b)], fill=col, width=21 * q)
+    d.ellipse((26 * q, 8 * q, 94 * q, 84 * q), outline=(74, 70, 70, 255), width=24 * q)
+    d.ellipse((28 * q, 10 * q, 92 * q, 82 * q), outline=(24, 23, 24, 255), width=20 * q)
+    c.lay(r.resize((108, 171), Image.LANCZOS), 524, 330, -10, .5, (3, 5))
+    for x, tall in ((150, 60), (318, 96), (486, 48)):                            # candles on a board under the photo
+        base = 930
+        g = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(g).ellipse((x - 70, base - tall - 90, x + 70, base - tall + 50), fill=190)
+        c.im.paste((255, 176, 84), (0, 0), g.filter(ImageFilter.GaussianBlur(34)))
+        c.d.rounded_rectangle((x - 20, base - tall, x + 20, base), 5, fill=(236, 220, 186))
+        c.d.rounded_rectangle((x - 20, base - tall, x - 9, base), 5, fill=(208, 186, 146))
+        c.d.line((x, base - tall, x, base - tall - 10), fill=(40, 28, 20), width=4)
+        for k, col in ((1, (255, 170, 60)), (.5, (255, 240, 200))):
+            top, low = base - tall - 10 - 46 * k, base - tall - 6
+            c.d.polygon((x, top, x + 12 * k, low - 14 * k, x, low, x - 12 * k, low - 14 * k), fill=col)
+    c.stamp(1390, 138, ["PAALAM", "9TH LIFE"], 46, RED, 7)
+    c.nail(800, 52)
+    c.sample(W - 44, H - 18)
     return c.im
 
 
-# ---- 2. a milestone -------------------------------------------------------------------------------------------------
+# ---- 2. an announcement -----------------------------------------------------------------------------------------------
 
 def milestone():
-    W, H = 1500, 230
-    c = Card(W, H, (9, 10, 13))
-    c.box(6, 6, W - 12, H - 12, (15, 16, 20), 20, mix(FLAME, INK, .45), 3)
-    c.picture(art("strip"), 24, 24, 182, 182, 12, mix(FLAME, INK, .2), 3, (34, 30, 20), glow=(110, 84, 30))
-    c.scan(24, 24, 182, 182, 22)
-    x0, x1 = 236, W - 32
-    c.text(x0, 42, "RADYO TAMBAYAN", 27, FLAME, gap=4)
-    left, right = x0 + 280, x1 - 214
-    for i in range(int((right - left) / 14) + 1):
-        c.d.line((left + i * 14, 32, left + i * 14, 52 if i % 5 == 0 else 44), fill=(92, 80, 50), width=2)
-    c.d.line((left + 430, 26, left + 430, 58), fill=INFERNO, width=5)
-    c.text(x1 - 78, 42, "98.7 FM", 27, FLAME, "m", "r")
-    for i in range(5):
-        c.d.rectangle((x1 - 62 + i * 13, 54 - (i + 1) * 6, x1 - 54 + i * 13, 54), fill=FLAME)
-    c.box(x0, 72, x1 - x0, 78, (8, 8, 10), 10, (64, 56, 36), 2)
-    c.text(x0 + 22, 112, "Mang Kanor has put down 25,000 zombies", 46, CREAM, max_w=x1 - x0 - 70)
-    w = min(c.width("Mang Kanor has put down 25,000 zombies", 46), x1 - x0 - 70)
-    c.d.rectangle((x0 + 34 + w, 92, x0 + 50 + w, 132), fill=FLAME)
-    w = c.chip(x0, 184, "NEW TITLE · HORDE BREAKER", 27, FLAME, INK)
-    c.text(x0 + w + 20, 184, "Shotgun · 3,117 kills this life", 27, mix(CREAM, INK, .2), max_w=420)
-    c.sample(x1, 186, 17)
+    W, H = 1500, 380
+    c, s, up = on_wood(W, H, 1440, 326, 7, torn=11)
+    s.ink(TOWER, 1236, 14, 128, .55)
+    s.stroke(330, 28, 640, 70, RED, 4)
+    s.text(370, 63, STATION, 42, CREAM, "t", gap=4)
+    s.text(934, 63, ON_AIR, 34, CREAM, "m", "r")
+    s.text(340, 162, "MANG KANOR", 72, INK, "t", max_w=420)
+    w = s.width("MANG KANOR", 72, "t")
+    s.text(362 + w, 166, "put down 25,000 zombies", 48, INK, "s", max_w=900 - w)
+    s.rule(340, 216, 1250, (164, 146, 120))
+    s.hand(336, 262, "mostly with a shotgun, 3,117 this life", 38, SOFT, .6)
+    up()
+    c.photo(art("strip"), 190, 192, 210, 210, -4, (104, 88, 54), seed=9)
+    c.stamp(1280, 286, ["HORDE BREAKER", "NEW TITLE"], 40, RED, 5)
+    c.nail(1462, 40, 10)
+    c.sample(W - 40, H - 14, size=19)
     return c.im
 
 
-# ---- 3. who am I ----------------------------------------------------------------------------------------------------
+# ---- 3. the barangay ID -----------------------------------------------------------------------------------------------
 
-def title_card():
-    W, H = 1600, 900
+def barangay_id():
+    W, H = 1500, 1000
+    c, s, up = on_wood(W, H, 1410, 840, 12, (224, 214, 192), (W / 2, 548), -1.2, 1)
     k = BLAZE
-    c = Card(W, H, (9, 10, 12))
-    # the stage: wall, floor, two lamps
-    wall, floor = (46, 40, 36), (58, 42, 30)
-    for y in range(H):
-        t = y / 640
-        col = mix(mix(wall, (14, 12, 12), .55), wall, min(1, t)) if y < 640 else mix(floor, (20, 14, 10), (y - 640) / 260)
-        c.d.line((760, y, W, y), fill=col)
-    for i in range(8):                                                       # the boards of the floor
-        c.d.line((1230 + (i - 4) * 60, 640, 1230 + (i - 4) * 190, H), fill=(30, 21, 15), width=3)
-    for x in range(800, W, 130):
-        c.d.line((x, 0, x, 640), fill=(34, 29, 26), width=3)
-    c.box(880, 150, 330, 190, (30, 62, 70), 10, (18, 34, 38), 6)
-    c.text(1045, 202, "TALYER NG", 50, (214, 226, 206), "t", "m")
-    c.text(1045, 264, "BARANGAY", 50, (214, 226, 206), "t", "m")
-    c.text(1045, 312, "REPAIRS · TRADES · KAPE", 23, (156, 186, 178), a="m", gap=1)
-    beam = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(beam).polygon((900, -20, 980, -20, 1420, 860, 1040, 860), fill=70)
-    ImageDraw.Draw(beam).polygon((1560, -20, 1640, -20, 1440, 860, 1060, 860), fill=60)
-    c.im.paste((255, 226, 170), (0, 0), beam.filter(ImageFilter.GaussianBlur(24)))
-    shade = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(shade).ellipse((1090, 780, 1580, 872), fill=150)
-    c.im.paste((8, 6, 5), (0, 0), shade.filter(ImageFilter.GaussianBlur(20)))
+    s.ink(TOWN, 520, 520, 860, .14)
+    s.im.paste(mix(k, INK, .28), (0, 0, s.w, 132), s.im.getchannel("A").crop((0, 0, s.w, 132)))
+    s.badge(34, 8, 122)
+    s.text(184, 50, "BARANGAY TAMBAYAN", 50, CREAM, "t", gap=1)
+    s.text(184, 102, "RESIDENT'S CARD · KABANATA V", 29, mix(CREAM, k, .25), gap=3)
+    s.text(1370, 50, "No. 0312-0147", 34, CREAM, "m", "r")
+    s.text(1370, 100, "BLAZE", 36, CREAM, "t", "r", 3)
+    # the holder: a print with the workshop behind them
+    room = Image.new("RGB", (430, 600), (70, 92, 98))
+    rd = ImageDraw.Draw(room)
+    for y in range(0, 430, 46):
+        rd.line((0, y, 430, y), fill=(62, 82, 88), width=3)
+    rd.rectangle((0, 430, 430, 600), fill=(96, 74, 54))
+    for i in range(7):
+        rd.line((215 + (i - 3) * 70, 430, 215 + (i - 3) * 150, 600), fill=(78, 60, 44), width=3)
     st = tidy(art("stage"))
-    st = st.resize((round(st.width * 740 / st.height), 740), Image.LANCZOS)
-    c.im.paste(st, (1306 - st.width // 2, 118), st)
-    dark = Image.new("L", (W, 1))
-    for x in range(W):
-        dark.putpixel((x, 0), 255 if x < 740 else max(0, round(255 * (1 - (x - 740) / 150))))
-    c.im.paste((9, 10, 12), (0, 0), dark.resize((W, H)))
-    vign = Image.new("L", (W // 4, H // 4), 170)
-    ImageDraw.Draw(vign).ellipse((-40, -60, W // 4 + 40, H // 4 + 50), fill=0)
-    c.im.paste((0, 0, 0), (0, 0), vign.filter(ImageFilter.GaussianBlur(36)).resize((W, H)))
-    m = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(m).rounded_rectangle((18, 18, W - 19, H - 19), 24, outline=255, width=5)
-    c.im.paste(k, (0, 0), m.filter(ImageFilter.GaussianBlur(9)))
-    c.im.paste(k, (0, 0), m)
-    x0 = 68
-    c.text(x0, 78, "/WHOAMI · KABANATA V", 28, mix(CREAM, INK, .25), "m")
-    w = c.chip(x0, 136, "RARE", 32, k, INK, pad=62)
-    c.icon("star", x0 + 30, 136, 14, INK)
-    c.icon("star", x0 + w - 30, 136, 14, INK)
-    c.text(x0 + w + 18, 136, "HELD BY 19 OF 312 SURVIVORS", 27, CREAM, gap=1)
-    c.text(x0, 242, "THE CRAFTSMAN", 124, mix(k, (255, 255, 255), .25), "t", glow=k, max_w=770)
-    c.text(x0, 336, "250 THINGS MADE BY HAND", 35, CREAM, gap=4)
-    w = c.text(x0, 414, "Totoy Bakal", 60, CREAM, "t")
-    c.text(x0 + w + 22, 420, "MECHANIC · BLAZE", 28, mix(CREAM, INK, .3), "m")
-    for i, line in enumerate(("Shelves, spears, half a truck: if the camp needs it,", "this one makes it. 39 days in, with a wrench",
-                              "that has seen things.")):
-        c.text(x0, 482 + i * 42, line, 32, mix(CREAM, INK, .12))
-    for i, (v, n) in enumerate((("612", "THINGS MADE"), ("39", "DAYS ALIVE"), ("4,906", "KILLS, SEASON"))):
-        x = x0 + i * 236
-        c.box(x, 616, 220, 104, (24, 26, 30), 12, (58, 62, 68), 2)
-        c.text(x + 18, 652, v, 48, CREAM, "t")
-        c.text(x + 18, 696, n, 24, mix(CREAM, INK, .28), max_w=190)
-    c.box(x0, 736, 336, 60, (24, 26, 30), 10)
-    c.picture(tool("w_wrench"), x0 + 8, 742, 48, 48, 6, ground=(24, 26, 30), fit="contain", anchor=(.5, .5))
-    c.text(x0 + 68, 766, "Wrench · 2,310 kills", 28, CREAM, max_w=256)
-    x = x0 + 352
-    for t in ("ROAD WARRIOR", "THE PRODIGY"):
-        x += c.chip(x, 766, t, 24, (16, 18, 21), CREAM, line=mix(k, INK, .3), h=50) + 10
-    c.logo(x0 - 4, 806, 66)
-    c.text(x0 + 74, 840, "PZ TAMBAYAN", 30, CREAM, gap=3)
-    c.text(x0 + 300, 840, "NEXT: THE ARTISAN · 612 OF 1,000 MADE", 26, mix(k, (255, 255, 255), .2), max_w=520)
-    c.sample(W - 54, 850, 20, colour=(196, 190, 180))
-    tag = Image.new("RGBA", (232, 62), k + (255,))
-    ImageDraw.Draw(tag).text((116, 31), "NEW TITLE", font=font("t", 36), fill=INK, anchor="mm")
-    tag = tag.rotate(-3, expand=True, resample=Image.BICUBIC)
-    c.im.paste(tag, (1322, 40), tag)
+    st = st.resize((round(st.width * 560 / st.height), 560), Image.LANCZOS)
+    room = room.convert("RGBA")
+    room.paste(st, (round(215 - st.width * .5), 30), st)
+    s.photo(room, 266, 474, 420, 590, 0, seed=6, tape=False)
+    x0, x1 = 530, 1366
+    s.text(x0, 176, "NAME", 26, SOFT, gap=2)
+    s.text(x0, 226, "TOTOY BAKAL", 68, INK, "t", max_w=520)
+    s.text(x0, 294, "KNOWN IN THE BARANGAY AS", 26, SOFT, gap=2)
+    s.stroke(x0 - 12, 316, 640, 122, mix(k, INK, .12), 8, 18)
+    s.text(x0 + 24, 379, "THE CRAFTSMAN", 86, INK, "t", max_w=560)
+    s.hand(x0, 474, "made 250 things by hand", 40, INK, .8)
+    s.text(x0 + 520, 478, "19 of 312 have this title", 30, SOFT, max_w=330)
+    for i, (n, v) in enumerate((("WORK", "Mechanic"), ("ALIVE", "39 days"), ("BEST TOOL", "Wrench"), ("FACTION", "Sampaguita St."),
+                                ("ALSO", "Road Warrior"), ("KILLS, SEASON", "4,906"))):
+        x, y = x0 + i % 3 * 286, 540 + i // 3 * 98
+        s.text(x, y, n, 25, SOFT, gap=2)
+        s.text(x, y + 40, v, 38, INK, "s", max_w=266)
+        s.rule(x, y + 68, x + 262, (164, 146, 120))
+    s.text(x0, 742, "NEXT TITLE: THE ARTISAN", 28, INK, gap=1)
+    s.text(x0 + 560, 742, "612 of 1,000 made", 28, SOFT, a="r")
+    s.meter(x0, 766, 560, 24, .612, mix(k, INK, .15), 4)
+    s.ink(SEAL, 1168, 670, 160)
+    up()
+    # the hole and the string it hangs on
+    c.d.rounded_rectangle((750, 146, 870, 176), 15, fill=(26, 20, 17))
+    for dx in (-1, 1):
+        c.d.line((810 + dx * 14, 162, 810 + dx * 120, -10), fill=mix(k, INK, .5), width=24)
+        c.d.line((810 + dx * 14, 162, 810 + dx * 120, -10), fill=mix(k, INK, .3), width=10)
+    c.d.rounded_rectangle((776, 140, 844, 172), 8, fill=(150, 146, 138))
+    c.stamp(1290, 336, ["BAGONG TITULO", "NEW TITLE"], 34, RED, 8, 8)
+    c.sample(W - 40, H - 14, size=20)
     return c.im
 
 
-# ---- 4. the stats of one player -------------------------------------------------------------------------------------
+# ---- 4. a resident's file ---------------------------------------------------------------------------------------------
 
 SKILLS = (
-    ("COMBAT", 12, (("Long blunt", 9), ("Maintenance", 7), ("Axe", 5), ("Short blade", 2))),
-    ("FIREARMS", 41, (("Aiming", 6), ("Reloading", 5))),
-    ("CRAFTING", 77, (("Carpentry", 5), ("Tailoring", 4), ("Mechanics", 2))),
+    ("FIGHTING", 12, (("Long blunt", 9), ("Maintenance", 7), ("Axe", 5), ("Short blade", 2))),
     ("BODY", 18, (("Fitness", 8), ("Strength", 8), ("Sprinting", 6), ("Nimble", 5))),
-    ("SURVIVAL", 63, (("First aid", 4), ("Foraging", 4))),
-    ("FARMING", 90, (("Farming", 3),)))
+    ("SHOOTING", 41, (("Aiming", 6), ("Reloading", 5))),
+    ("LIVING OFF THE LAND", 63, (("First aid", 4), ("Foraging", 4), ("Farming", 3))),
+    ("MAKING", 77, (("Carpentry", 5), ("Tailoring", 4), ("Mechanics", 2))))
 
 
-def stats():
-    W, H = 2000, 1000
-    k, ground = FLAME, (17, 18, 22)
-    cell = (30, 31, 36)
-    c = Card(W, H, (7, 7, 9))
-    # who
-    c.frame(24, 24, 620, 936, k, ground)
-    x0, x1 = 60, 608
-    c.text(x0, 98, "Inday Cruz", 70, CREAM, "t", max_w=400)
-    c.text(x0, 160, "@indaycruz", 30, DIM)
-    c.hexagon(544, 116, 66, k)
-    c.text(544, 92, "RANK", 24, INK, a="m", gap=2)
-    c.text(544, 128, "FLAME", 34, INK, "t", "m")
-    c.box(x0, 196, x1 - x0, 58, k, 10)
-    c.text((x0 + x1) / 2, 225, "#3 OF 48 LUMBERJACKS", 36, INK, a="m", gap=3)
-    c.picture(art("face"), x0, 276, x1 - x0, 380, 14, mix(k, INK, .4), 3, (36, 32, 22), (.0, 1), "contain", glow=(130, 100, 34))
-    c.chip(x1 - 16, 306, "ALIVE", 26, (20, 40, 22), mix(FUEL, (255, 255, 255), .35), a="r")
-    c.box(330, 440, 264, 200, (18, 18, 22, 235), 12)
-    c.picture(tool("w_bat"), 344, 452, 66, 66, 8, ground=(34, 35, 41), fit="contain", anchor=(.5, .5))
-    c.text(424, 468, "TOP WEAPON", 22, DIM)
-    c.text(424, 500, "Baseball bat", 30, CREAM, max_w=160)
-    c.text(346, 540, "2,418 kills this life", 25, mix(CREAM, INK, .15), max_w=240)
-    c.text(346, 582, "TITLE", 22, DIM)
-    c.text(346, 614, "The Survivor", 30, k, max_w=236)
-    for i, (n, r, v) in enumerate((("REPUTATION", 9, "5,140"), ("KILLS", 14, "12,906"), ("ALIVE", 9, "41 days"), ("WALLET", 22, dollars(purses()[21])))):
-        x = x0 + i * 139
-        c.box(x, 678, 131, 146, cell, 12)
-        c.text(x + 65, 702, n, 22, DIM, a="m", max_w=118)
-        c.text(x + 65, 750, f"#{r}", 48, k if r <= 10 else CREAM, "t", "m")
-        c.text(x + 65, 800, v, 28, CREAM, a="m", max_w=118)
-    c.bar(x0, 846, x1 - x0, 14, 5140 / 7500, k)
-    c.text(x0, 886, "5,140 RP · Respected", 27, CREAM)
-    c.text(x1, 886, "2,360 RP to Reliable", 27, DIM, a="r")
-    c.text(x0, 926, "PZ TAMBAYAN · KABANATA V", 21, DIM, gap=1)
-    # the record
-    c.frame(670, 24, 790, 936, k, ground)
-    x0, x1 = 706, 1424
-    c.text(x0, 84, "SURVIVOR RECORD", 46, CREAM, "t")
-    c.text(x1, 86, "Lumberjack", 30, k, a="r")
-    for i, (n, v, r) in enumerate((("KILLS, SEASON", "12,906", 14), ("THIS LIFE", "4,377", None), ("THIS WEEK", "1,208", 9),
-                                   ("THIS MONTH", "5,512", 11), ("ALIVE", "41 d 3 h", 9), ("DEATHS", "7", None),
-                                   ("WALLET", dollars(purses()[21]), 22), ("PLAYED", "124 h", 10))):
-        x, y = x0 + i % 4 * 181, 124 + i // 4 * 98
-        c.box(x, y, 174, 88, cell, 10)
-        c.text(x + 13, y + 24, n, 22, DIM, max_w=150)
-        c.text(x + 13, y + 62, v, 33, CREAM, "t", max_w=96 if r else 150)
+def resident():
+    W, H = 1700, 1330
+    k = FLAME
+    c = Sheet(wood(W, H, 21))
+    # the folder under the papers
+    f = Sheet(paper(1640, 1240, 31, (176, 138, 88), 3, 1))
+    c.lay(f.im, W / 2, H / 2 + 14, 0, .8)
+    tab = Sheet(paper(420, 90, 33, (176, 138, 88), 3, 0))
+    tab.text(210, 40, "RESIDENTE No. 0147", 32, (70, 48, 26), "m", "m")
+    c.lay(tab.im, 260, 40, 0, 0)
+    s = Sheet(paper(1090, 1190, 41))
+    s.ink(NAMEPLATE, 748, 48, 296)
+    s.badge(40, 34, 140)
+    s.text(204, 70, "RESIDENT'S RECORD", 50, INK, "s", max_w=520)
+    s.text(204, 122, "KABANATA V · 1 to 26 December", 29, SOFT)
+    s.stroke(24, 190, 1040, 110, RED, 6, 20)
+    s.text(66, 246, "INDAY CRUZ", 80, CREAM, "t", max_w=520)
+    s.text(1010, 246, "Lumberjack · 3rd of 48", 38, CREAM, a="r")
+    x0, x1 = 44, 1046
+    for i, (n, v, r) in enumerate((("Kills, this season", "12,906", 14), ("Kills, this week", "1,208", 9),
+                                   ("Kills, this life", "4,377", None), ("Alive", "41 days 3 h", 9),
+                                   ("Time played", "124 h", 10), ("Deaths", "7", None), ("Reputation", "5,140 RP", 9),
+                                   ("Wallet", dollars(purses()[21]), 22))):
+        x, y = x0 + i % 2 * 516, 344 + i // 2 * 66
+        s.text(x, y, n, 31, SOFT)
+        s.text(x + (392 if r else 484), y, v, 40, INK, "s", "r")
         if r:
-            c.chip(x + 165, y + 63, f"#{r}", 23, k if r <= 10 else (60, 61, 68), a="r", pad=7, h=31)
-    c.text(x0, 352, f"SKILLS · {sum(v for _, _, rows in SKILLS for _, v in rows)} LEVELS", 34, CREAM, "t")
-    c.text(x1, 352, "#17 of 312", 28, DIM, a="r")
-    for col, groups in ((0, SKILLS[:3]), (1, SKILLS[3:])):
-        y, x = 394, x0 + col * 371
-        for name, rank, rows in groups:
-            c.text(x, y, name, 25, k, gap=2)
-            c.text(x + 347, y, f"#{rank}", 24, DIM, a="r")
-            y += 33
-            for n, v in rows:
-                c.text(x, y, n, 25, CREAM)
-                c.segments(x + 146, y - 7, 160, 14, v, 10, k if v >= 8 else mix(k, INK, .3), (48, 48, 54), 3)
-                c.text(x + 347, y, str(v), 25, CREAM, a="r")
-                y += 30
-            y += 8
-    c.d.line((x0, 796, x1, 796), fill=(60, 61, 68), width=2)
-    good = "Strong · Athletic · Fast learner · Outdoorsy · Baseball player"
-    bad = "Smoker · Light eater · Short sighted · Prone to illness"
-    c.text(x0, 826, "+", 34, mix(FUEL, (255, 255, 255), .3))
-    c.text(x0 + 32, 826, good, 27, CREAM, max_w=x1 - x0 - 34)
-    c.text(x0, 866, "–", 34, mix(INFERNO, (255, 255, 255), .3))
-    c.text(x0 + 32, 866, bad, 27, CREAM, max_w=x1 - x0 - 34)
-    c.text(x0, 912, "Skills and traits as last saved, 26 Dec 15:15", 23, DIM)
-    # the look
-    c.frame(1486, 24, 490, 936, k, ground)
-    x0 = 1520
-    c.text(x0, 84, "CURRENT LOOK", 46, CREAM, "t")
-    c.d.rectangle((x0, 122, x0 + 18, 140), fill=INFERNO)
-    c.text(x0 + 30, 131, "SAMPAGUITA STREET", 28, CREAM, max_w=380)
-    c.picture(tidy(art("full")), x0, 164, 422, 730, 14, mix(k, INK, .5), 2, (30, 31, 38), (.5, .72), "contain", glow=(104, 92, 60))
-    c.text(x0, 926, "LOOK AS LAST SAVED · 26 DEC", 23, DIM)
-    c.sample(W - 28, 982, 19)
+            s.patch(x + 444, y, f"{r}", 30, k if r <= 10 else (176, 164, 144), 76, i + 1)
+        s.rule(x, y + 32, x + 486, (164, 146, 120))
+    s.text(x0, 624, "SKILLS", 44, INK, "t", gap=2)
+    s.text(x1, 626, f"{sum(v for *_, rows in SKILLS for _, v in rows)} levels, 17th of 312", 30, SOFT, a="r")
+    s.rule(x0, 656, x1, INK, 4)
+    for col, groups in ((0, (SKILLS[0], SKILLS[2], SKILLS[4])), (1, (SKILLS[1], SKILLS[3]))):
+        x, y = x0 + col * 516, 684
+        for name, place, rows in groups:
+            s.text(x, y, name, 27, RED, gap=2)
+            s.text(x + 484, y, f"{place}th", 26, SOFT, a="r")
+            y += 36
+            for j, (n, v) in enumerate(rows):
+                s.text(x, y, n, 29, INK)
+                s.meter(x + 186, y - 10, 236, 19, v / 10, k if v >= 8 else mix(k, (150, 120, 70), .55), j + v)
+                s.text(x + 484, y, str(v), 31, INK, "s", "r")
+                y += 35
+            y += 10
+    y = 1012
+    s.text(x0 + 516, y, "TRAITS", 27, RED, gap=2)
+    s.hand(x0 + 510, y + 38, "strong, athletic, fast learner,", 28, (40, 74, 44), .5, max_w=500)
+    s.hand(x0 + 510, y + 72, "outdoorsy, baseball player", 28, (40, 74, 44), .5, max_w=500)
+    s.hand(x0 + 510, y + 106, "smoker, light eater, short sighted", 28, RED, .5, max_w=500)
+    s.text(x0, 1152, "Skills, traits and look as last saved, 26 Dec 15:15", 25, SOFT)
+    c.lay(s.im, 590, 700, -.6, .6)
+    # the look, before a wall with marks for the height
+    wall = Image.new("RGBA", (440, 830), (150, 146, 132, 255))
+    wd = Sheet(wall)
+    for i in range(9):
+        y = 60 + i * 86
+        wd.d.line((0, y, 440, y), fill=(118, 114, 102, 255), width=3 if i % 2 == 0 else 1)
+        if i % 2 == 0:
+            wd.text(428, y - 18, f"{190 - i * 20}", 26, (96, 92, 82), "m", "r")
+    fig = tidy(art("full"))
+    fig = fig.resize((round(fig.width * 742 / fig.height), 742), Image.LANCZOS)
+    wall.paste(fig, (200 - fig.width // 2, 74), fig)
+    c.photo(wall, 1410, 566, 440, 830, 2, caption="Sampaguita Street", seed=14)
+    card = Sheet(paper(430, 250, 51, (228, 216, 190), 4, 0))
+    bat = tool("w_bat")
+    card.lay(bat.resize((104, round(104 * bat.height / bat.width)), Image.LANCZOS), 80, 84, 0, .4)
+    card.text(144, 58, "Baseball bat", 38, INK, "s", max_w=260)
+    card.text(144, 104, "2,418 kills this life", 30, SOFT, max_w=260)
+    card.rule(26, 146, 404, (164, 146, 120))
+    card.text(26, 180, "RESPECTED", 30, INK, "t", gap=1)
+    card.text(404, 180, "2,360 RP to Reliable", 26, SOFT, a="r")
+    card.meter(26, 202, 378, 22, 5140 / 7500, k, 3)
+    c.lay(card.im, 1410, 1164, -2)
+    c.tape(1410, 1040, 120, 38, -5, 5)
+    c.stamp(1282, 212, ["FLAME", "FIRE RANK"], 38, RED, 9, 6)
+    c.sample(W - 40, H - 12, size=20)
     return c.im
 
 
-# ---- 5. the season's scoreboard ---------------------------------------------------------------------------------------
+# ---- 5. the notice board ------------------------------------------------------------------------------------------------
 
 NAMES = ["Mang Kanor", "Inday Cruz", "Totoy Bakal", "Berto Reyes", "Aling Rosa", "Kuya Jun", "Neneng", "Boy Tapang", "Lola Basyang",
          "Dodong", "Ate Vi", "Pedro P."]
@@ -531,54 +528,56 @@ ME = "Inday Cruz"
 RICH = ["Aling Rosa", "Mang Kanor", "Boy Tapang", "Totoy Bakal", "Ate Vi", "Kuya Jun", "Neneng", "Pedro P.", "Lola Basyang", "Dodong"]
 
 
-def scoreboard():
-    W, H = 1800, 1180
-    c = Card(W, H, (7, 7, 9))
-    c.logo(36, 22, 86)
-    c.text(140, 66, "KABANATA V · SCOREBOARD", 60, CREAM, "t")
-    c.text(W - 40, 54, "PZ TAMBAYAN · 26 DEC 2026", 28, DIM, a="r", gap=1)
-    c.sample(W - 40, 92, 20)
+def board():
+    W, H = 1600, 1760
+    c = Sheet(wood(W, H, 27))
+    head = Sheet(paper(1530, 270, 61, torn=9))
+    head.badge(40, 24, 206)
+    head.ink(TOWER, 1350, 22, 150, .8)
+    head.ink(HANDLINE, 1186, 34, 150, .8)
+    head.text(286, 66, "BARANGAY TAMBAYAN · KABANATA V", 36, INK, "s")
+    head.stroke(268, 104, 900, 128, RED, 3, 24)
+    head.text(312, 170, "SINO ANG NANGUNGUNA?", 72, CREAM, "t", gap=2, max_w=810)
+    c.lay(head.im, W / 2, 158, .4)
     rng = random.Random(7)
-    cols = (("REPUTATION", "pillar of the barangay", SPARK, "star", 9, lambda v: f"{v:,}", "RP EARNED", 14210, "s1"),
-            ("MOST KILLS", "the body count", INFERNO, "skull", 0, lambda v: f"{v:,}", "ZOMBIES KILLED", 41870, "s6"),
-            ("LONGEST LIFE", "buhay pa rin", FLAME, "sun", 5, lambda v: f"{v} days", "WITHOUT DYING", 96, "s5"),
-            ("RICHEST", "libre naman diyan", FUEL, "notes", 4, lambda v: f"${v:,}", "IN THE WALLET", 48250, "s4"),
-            ("THIS WEEK", "on a rampage", (226, 122, 52), "flame", 6, lambda v: f"{v:,}", "KILLS IN 7 DAYS", 3964, "s3"),
-            ("MOST PLAYED", "tulog na", CINDER, "glass", 7, lambda v: f"{v:,} h", "HOURS ONLINE", 402, "s2"))
-    for i, (head, sub, k, icon, first, show, unit, top, pic) in enumerate(cols):
-        x, w = 24 + i * 294, 282
-        ground = mix((12, 12, 15), k, .07)
-        bright = mix(k, (255, 255, 255), .22)
-        c.frame(x, 128, w, 1024, k, ground, 28, 7)
-        cx = x + w / 2
-        g = glow_field((w - 14, 240), k, (w / 2, 66), 190, .55)
-        c.im.paste(g, (x + 7, 137), g)
-        c.icon(icon, cx, 202, 46, bright)
-        c.text(cx, 284, head, 38, bright, "t", "m", max_w=w - 36)
-        c.text(cx, 324, sub, 25, mix(CREAM, INK, .2), a="m", max_w=w - 30)
-        c.picture(art(pic), cx - 84, 352, 168, 196, 14, k, 3, mix((20, 20, 24), k, .22), glow=mix(k, INK, .35))
-        c.chip(cx, 550, "#1", 34, bright, INK, "t", "m", 16, 44)
-        c.text(cx, 606, NAMES[first], 38, CREAM, "t", "m", max_w=w - 36)
-        c.text(cx, 660, show(top), 54, bright, "t", "m", max_w=w - 36)
-        c.text(cx, 706, unit, 24, mix(CREAM, INK, .2), a="m", gap=1)
-        c.d.line((x + 24, 736, x + w - 24, 736), fill=mix(k, INK, .6), width=2)
+    cols = (("PILLARS OF THE BARANGAY", "Reputation, this season", SPARK, 9, lambda v: f"{v:,} RP", 14210, "s1", -1.4),
+            ("ZOMBIE PROBLEM? CALL", "Kills, this season", INFERNO, 0, lambda v: f"{v:,}", 41870, "s6", 1.1),
+            ("BUHAY PA RIN", "Longest life", FLAME, 5, lambda v: f"{v} days", 96, "s5", -.8),
+            ("LIBRE NAMAN DIYAN", "Fullest wallet", FUEL, 4, lambda v: f"${v:,}", 48250, "s4", 1.5),
+            ("BUSY THIS WEEK", "Kills, 7 days", (222, 118, 48), 6, lambda v: f"{v:,}", 3964, "s3", -1.2),
+            ("TULOG NA", "Time played", CINDER, 7, lambda v: f"{v:,} h", 402, "s2", .9))
+    for i, (title, what, k, first, show, top, pic, turn) in enumerate(cols):
+        s = Sheet(paper(500, 690, 70 + i, mix((219, 204, 177), k, .05)))
+        s.stroke(18, 26, 464, 74, mix(k, INK, .1), i + 2, 14)
+        light = sum(a * b for a, b in zip(k, (.3, .59, .11))) > 135
+        s.text(250, 64, title, 38, INK if light else CREAM, "t", "m", 1, 400)
+        s.text(262, 148, what, 28, SOFT, max_w=220)
+        s.text(262, 206, NAMES[first], 44, INK, "s", max_w=216)
+        s.text(262, 276, show(top), 62, mix(k, INK, .38), "t", max_w=216)
+        s.photo(art(pic), 138, 238, 180, 200, -2.5, mix((112, 104, 92), k, .35), seed=i + 3)
+        s.patch(58, 344, "1", 42, k, 70, i)
         others = [n for n in NAMES if n not in (NAMES[first], ME)]
         rng.shuffle(others)
-        money = purses() if head == "RICHEST" else None
+        money = purses() if first == 4 else None
         others = RICH[1:] if money else others
         v = top
-        for j in range(6):
+        for j in range(5):
             v = money[j + 1] if money else round(v * rng.uniform(.8, .95))
-            y = 772 + j * 57
-            c.chip(x + 20, y, f"#{j + 2}", 24, mix(k, INK, .12 + .09 * j), CREAM if j > 1 else None, pad=7, h=34)
-            vw = c.text(x + w - 20, y, show(v), 26, bright, a="r")
-            c.text(x + 68, y, others[j], 24, CREAM, max_w=w - 94 - vw)
-            c.bar(x + 20, y + 23, w - 40, 5, v / top, k, mix(ground, (255, 255, 255), .1))
-        c.text(cx, 1122, f"of {rng.randint(196, 312)} ranked", 23, DIM, a="m")
+            y = 408 + j * 52
+            s.text(36, y, str(j + 2), 34, mix(k, INK, .4), "t")
+            vw = s.text(464, y, show(v), 32, INK, "s", "r")
+            s.text(82, y, others[j], 33, INK, max_w=360 - vw)
+            s.rule(36, y + 26, 464, (164, 146, 120))
+        s.text(250, 662, f"{rng.randint(196, 312)} residents counted", 25, SOFT, a="m")
+        cx, cy = 276 + i % 3 * 524, 662 + i // 3 * 714
+        c.lay(s.im, cx, cy, turn)
+        c.nail(cx, cy - 326, 11)
+    c.sample(W - 40, H - 22)
+    c.text(40, H - 22, "As of 26 Dec 2026, 15:15", 26, (190, 178, 158))
     return c.im
 
 
-# ---- 6. the economy ---------------------------------------------------------------------------------------------------
+# ---- 6. the treasury ----------------------------------------------------------------------------------------------------
 
 def purses(n=312):
     """Sample wallets; every figure on the card is counted from them, as the real one would be."""
@@ -589,90 +588,80 @@ def purses(n=312):
     return v
 
 
-def economy():
-    W, H = 1800, 1060
-    k, ground, cell = FUEL, (13, 18, 14), (24, 33, 25)
-    bright = mix(k, (255, 255, 255), .3)
+def treasury():
+    W, H = 1700, 1240
     v = purses()
     n, total = len(v), sum(v)
-    gap = sum((2 * i - n - 1) * x for i, x in enumerate(sorted(v), 1)) / (n * total)
-    c = Card(W, H, (6, 8, 7))
-    c.frame(28, 24, 850, 1000, k, ground)
-    x0, x1 = 68, 838
-    c.text(x0, 78, "PZ TAMBAYAN", 28, bright, gap=5)
-    c.text(x0, 134, "ECONOMY", 76, CREAM, "t")
-    c.text(x0, 194, f"Kabanata V · {n} wallets", 28, DIM)
-    c.hexagon(774, 126, 66, k)
-    c.icon("notes", 774, 126, 36, INK)
-    c.box(x0, 224, x1 - x0, 60, k, 10)
-    c.text((x0 + x1) / 2, 254, f"{dollars(total)} IN THE BARANGAY'S POCKETS", 36, INK, a="m", gap=2, max_w=740)
-    lie = art("lie")
-    back = Image.new("RGB", lie.size, (34, 44, 30))
-    back.paste(lie, (0, 0), lie)
-    c.picture(back, x0, 306, x1 - x0, 380, 14, mix(k, INK, .4), 3, anchor=(.5, 0))
-    c.box(x0 + 14, 588, x1 - x0 - 28, 84, (14, 22, 15, 238), 12)
-    c.icon("notes", x0 + 62, 630, 28, bright)
-    c.text(x0 + 108, 612, "FULLEST WALLET", 24, bright, gap=2)
-    c.text(x0 + 108, 648, "Aling Rosa", 36, CREAM, "t")
-    c.text(x1 - 36, 630, dollars(v[0]), 52, bright, "t", "r")
-    for i, (a, b, s) in enumerate((("TYPICAL", dollars(v[n // 2]), "middle wallet"), ("AVERAGE", dollars(total / n), "per wallet"),
-                                   ("TOP 10 HOLD", f"{sum(v[:10]) / total:.0%}", "of all money"),
-                                   ("IN 30 DAYS", "+$9,310", "earned less spent"))):
-        x = x0 + i * 195
-        c.box(x, 706, 185, 122, cell, 12)
-        c.text(x + 92, 730, a, 24, DIM, a="m", max_w=168)
-        c.text(x + 92, 768, b, 40, bright, "t", "m", max_w=168)
-        c.text(x + 92, 808, s, 23, DIM, a="m", max_w=168)
-    c.text(x0, 864, f"WEALTH GAP {gap:.2f}", 32, CREAM, "t")
-    c.text(x1, 864, "a few hold most of it" if gap > .6 else "shared around", 27, DIM, a="r")
-    ramp = Image.new("RGB", (x1 - x0, 1))
-    for x in range(x1 - x0):
-        ramp.putpixel((x, 0), mix(FUEL, FLAME, x / 385) if x < 385 else mix(FLAME, INFERNO, (x - 385) / 385))
-    c.im.paste(ramp.resize((x1 - x0, 18)), (x0, 892), rounded((x1 - x0, 18), 9))
-    c.box(x0 + gap * (x1 - x0) - 5, 884, 10, 34, CREAM, 5)
-    c.text(x0, 938, "everyone equal", 25, DIM)
-    c.text(x1, 938, "one has it all", 25, DIM, a="r")
-    c.text(x0, 982, "BLib2 Economy · 26 Dec 15:15 · wallets only", 23, DIM)
-    # the list
-    c.frame(922, 24, 850, 1000, k, ground)
-    x0, x1 = 962, 1732
-    c.text(x0, 84, "FULLEST WALLETS", 50, bright, "t")
-    c.text(x1, 88, f"top 10 of {n}", 27, DIM, a="r")
+    c = Sheet(wood(W, H, 35))
+    cover = Sheet(paper(1650, 1170, 81, (74, 44, 34), 3, 0))
+    c.lay(cover.im, W / 2, H / 2 - 6, 0, .8)
+    left, right = Sheet(paper(806, 1120, 82, (222, 210, 182), 3)), Sheet(paper(806, 1120, 83, (222, 210, 182), 3))
+    # the left page: who holds what
+    s = left
+    for y in range(256, 1090, 62):
+        s.rule(30, y, 776, (166, 178, 176))
+    for x in (112, 560):
+        s.d.line((x, 196, x, 1090), fill=(190, 96, 84), width=2)
+    s.badge(34, 26, 118)
+    s.text(176, 64, "BARANGAY TREASURY", 48, INK, "s", max_w=590)
+    s.text(176, 116, "Whose wallet is the fullest?", 31, SOFT)
+    for x, t, a in ((71, "No.", "m"), (134, "Resident", "l"), (760, "In the wallet", "r")):
+        s.text(x, 222, t, 29, RED, "o", a)
     for i in range(10):
-        x, y = x0 + i // 5 * 394, 148 + i % 5 * 60
-        c.chip(x, y, f"#{i + 1}", 26, mix(k, INK, .06 * i), pad=8, h=36)
-        vw = c.text(x + 376, y, dollars(v[i]), 32, bright, a="r")
-        c.text(x + 66, y, RICH[i], 30, CREAM, max_w=300 - vw)
-        c.bar(x, y + 24, 376, 6, v[i] / v[0], k, (36, 48, 37))
-    c.d.line((x0, 442, x1, 442), fill=(50, 66, 51), width=2)
-    c.text(x0, 478, "HOW THE MONEY IS SPREAD", 34, CREAM, "t")
-    c.text(x1, 480, "players per wallet size", 26, DIM, a="r")
-    steps = (("$0", 0, 0), ("to $250", 1, 250), ("to $1k", 251, 1000), ("to $5k", 1001, 5000), ("to $20k", 5001, 20000), ("more", 20001, 10**9))
+        y = 288 + i * 62
+        s.text(71, y, str(i + 1), 34, INK, "s", "m")
+        s.hand(126, y, RICH[i], 38, (34, 48, 92), .4, max_w=410)
+        s.text(760, y, dollars(v[i]), 38, INK, "m", "r")
+    s.text(71, 907, "...", 34, SOFT, "s", "m")
+    s.stroke(24, 942, 758, 56, (240, 208, 92), 9, 10)
+    s.text(71, 970, "22", 34, INK, "s", "m")
+    s.hand(126, 970, "Inday Cruz (ikaw)", 38, (34, 48, 92), .4, max_w=410)
+    s.text(760, 970, dollars(v[21]), 38, INK, "m", "r")
+    s.text(134, 1032, f"All {n} wallets", 34, INK, "s")
+    s.text(760, 1032, dollars(total), 40, RED, "m", "r")
+    s.rule(560, 1058, 776, RED, 3)
+    s.rule(560, 1065, 776, RED, 3)
+    c.lay(left.im, 442, 614, 0, .5)
+    # the right page: how it is spread
+    s = right
+    s.text(44, 470, "WHAT IS IN A WALLET?", 44, INK, "t", gap=1)
+    s.text(762, 472, "residents each", 28, SOFT, a="r")
+    steps = (("empty", 0, 0), ("to $250", 1, 250), ("to $1k", 251, 1000), ("to $5k", 1001, 5000), ("to $20k", 5001, 20000), ("more", 20001, 10**9))
     counts = [sum(a <= q <= b for q in v) for _, a, b in steps]
-    for i, ((name, *_), q) in enumerate(zip(steps, counts)):
-        x, h = x0 + i * 130, max(4, 150 * q / max(counts))
-        c.box(x, 696 - h, 120, h, mix(k, INK, .1), 6)
-        c.text(x + 60, 676 - h, str(q), 30, CREAM, a="m")
-        c.text(x + 60, 720, name, 25, DIM, a="m")
-    for i, (a, b, s) in enumerate((("LOST WALLETS OUT THERE", "$2,740", "in 11 wallets, still on the ground"),
-                                   ("ALAM MO BA?", f"{counts[0]} wallets are empty", "Kape muna, then a quest."))):
-        x = x0 + i * 390
-        c.box(x, 754, 380, 126, cell, 12)
-        c.text(x + 18, 780, a, 25, DIM, gap=1)
-        c.text(x + 18, 820, b, 38, bright, "t", max_w=344)
-        c.text(x + 18, 858, s, 25, mix(CREAM, INK, .15), max_w=344)
-    c.box(x0, 898, x1 - x0, 66, (18, 30, 20), 12, k, 2)
-    c.text(x0 + 22, 931, "IKAW", 32, bright, "t")
-    c.text(x0 + 104, 931, "Inday Cruz", 32, CREAM)
-    w = c.chip(x1 - 16, 931, f"#{22}", 30, k, a="r")
-    c.text(x1 - 34 - w, 931, dollars(v[21]), 34, bright, a="r")
-    c.text(x0, 988, "Amounts show only while staff show them in game", 23, DIM)
-    c.sample(W - 30, 1042, 19)
+    for i, ((name, *_), q) in enumerate(zip(steps, counts)):                      # one bill = 5 residents
+        x, bills = 44 + i * 122, max(1, round(q / 5))
+        for b in range(bills):
+            y, dx = 716 - b * 11, (b * 7 + i * 3) % 5 - 2
+            s.d.rectangle((x + dx, y, x + dx + 106, y + 9), fill=(122, 146, 106), outline=(66, 86, 58))
+            s.d.rectangle((x + dx + 44, y, x + dx + 62, y + 9), fill=(206, 190, 150))
+        s.text(x + 53, 716 - bills * 11 - 14, str(q), 32, INK, "s", "m")
+        s.text(x + 53, 752, name, 27, SOFT, a="m")
+    s.rule(44, 730, 762, INK, 3)
+    half = sum(1 for q in range(n) if sum(v[:q + 1]) <= total / 2) + 1
+    for i, (a, b) in enumerate(((dollars(v[n // 2]), "in the middle wallet"), (str(half), f"residents hold half of it"),
+                                ("+$9,310", "more earned than spent, 30 days"))):
+        y = 800 + i * 50
+        s.text(262, y, a, 40, mix(FUEL, INK, .45), "t", "r")
+        s.text(286, y, b, 32, INK, max_w=480)
+    c.lay(right.im, 1258, 614, 0, .5)
+    c.d.line((850, 60, 850, 1172), fill=(40, 26, 20), width=5)
+    lie = art("lie")
+    back = Image.new("RGBA", lie.size, (62, 66, 48, 255))
+    back.paste(lie, (0, 0), lie)
+    c.photo(back, 1254, 266, 620, 300, 1.6, caption="Aling Rosa, resting on the savings", seed=8, anchor=(.5, .2))
+    lost = Sheet(paper(560, 170, 91, (236, 214, 120), 5, 0))
+    lost.text(28, 48, "NAWAWALA! LOST WALLETS", 42, RED, "t", gap=1)
+    lost.text(28, 98, "11 still lie on the ground,", 32, INK, "s")
+    lost.text(28, 138, "$2,740 in them. Finders?", 32, INK, "s")
+    c.lay(lost.im, 1310, 1096, -2)
+    c.tape(1310, 1016, 120, 38, -6, 7)
+    c.text(40, H - 18, "BLib2 Economy, 26 Dec 15:15 · wallets only", 25, (190, 178, 158))
+    c.sample(W - 40, H - 18, size=20)
     return c.im
 
 
-CARDS = {"1-memorial": memorial, "2-milestone": milestone, "3-title": title_card, "4-stats": stats, "5-scoreboard": scoreboard,
-         "6-economy": economy}
+CARDS = {"1-memorial": memorial, "2-milestone": milestone, "3-barangay-id": barangay_id, "4-resident-record": resident,
+         "5-notice-board": board, "6-treasury": treasury}
 
 
 def main():
@@ -681,7 +670,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     for name, make in CARDS.items():
         if len(sys.argv) < 4 or any(name.startswith(a) for a in sys.argv[3:]):
-            make().save(out / f"{name}.png", optimize=True)
+            make().convert("RGB").save(out / f"{name}.png", optimize=True)
             print(name)
 
 
