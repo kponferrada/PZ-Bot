@@ -21,7 +21,10 @@ import lb_boards
 import lb_periods as periods
 from lb_boards import BOARDS, clean
 from lb_store import PLAYERS, Store
+from survivor_look import simple_look
 
+DESIGN = "card design "              # notes in survivors.db, + player key: {look, stage} chosen in the studio
+LAST_DEATH = "last death "           # {female}: what the death log told about the last character
 OPEN_SHEETS = "open_sheets"          # note in survivors.db: the players who let others see their sheet
 OLD_SHEET = 7 * 86400
 FEW_LIVES = 20                       # below this "longer than n% of lives" says nothing
@@ -38,10 +41,12 @@ _DONE = {"Kill": "killed", "Survive": "survived", "Gain": "gained", "Discover": 
 
 @dataclass
 class Person:
-    """Whose picture is wanted: the look from the game when it is known, else the Discord picture of `login`."""
+    """Whose picture is wanted: a look to draw, and the Discord picture of `login` for when it cannot be drawn."""
     name: str
     login: str = ""
     look: Optional[dict] = None
+    pose: str = ""                                # of a studio design; "" = as the card has it
+    at: float = 0
 
 
 @dataclass
@@ -81,9 +86,26 @@ class Book:
     def sheet(self, who: int) -> dict:
         return self.files.sheet(self.key(who)) or {}
 
-    def person(self, who: Optional[int], name: str = "") -> Person:
-        look = self.sheet(who).get("look") if who else None
-        return Person(name or self.r.name(who), self.r.login(who), look if isinstance(look, dict) else None)
+    def design(self, who: int) -> Optional[dict]:
+        """{look, stage}: the studio design this player wants on their cards."""
+        found = self.files.get(DESIGN + self.key(who))
+        return found if isinstance(found, dict) and isinstance(found.get("look"), dict) else None
+
+    def character(self, who: int) -> dict:
+        """What the character looks like: as the game wrote it, else a simple survivor of their own."""
+        sheet = self.sheet(who)
+        if isinstance(sheet.get("look"), dict):
+            return sheet["look"]
+        last = self.files.get(LAST_DEATH + self.key(who)) or {}
+        return simple_look(self.key(who), last.get("female"), job_of(sheet))
+
+    def person(self, who: int, name: str = "", look: Optional[dict] = None) -> Person:
+        """`look`: what to show in place of the character of today (the one that died)."""
+        design = self.design(who)
+        if design:
+            stage = design.get("stage") or {}
+            return Person(name or self.r.name(who), self.r.login(who), design["look"], str(stage.get("pose") or ""), stage.get("at") or 0)
+        return Person(name or self.r.name(who), self.r.login(who), look or self.character(who))
 
     def number(self, who: int) -> str:
         return f"{self.files.number(self.season_name, self.key(who)):04d}" if self.season_name else ""
@@ -360,9 +382,10 @@ def memorial(book: Book, death: dict) -> Card:
         d["weapon"], d["weapon_kills"] = clean(weapon.get("name"), 30), weapon.get("kills")
     elif person and person["weapon"] and (person["weapon_kills"] or 0) <= d["kills"]:
         d["weapon"], d["weapon_kills"] = clean(person["weapon"], 30), person["weapon_kills"]
-    look = fallen.get("look")
+    look = fallen.get("look") if isinstance(fallen.get("look"), dict) else \
+        simple_look(book.key(who) if who else login, death.get("female"), d["work"])
     alt = f"In loving memory of {name}. {d['cause']}. {d['kills']:,} zombies went first"
-    return Card("memorial", d, {"portrait": Person(name, login, look if isinstance(look, dict) else None)}, d.get("weapon") or "", alt)
+    return Card("memorial", d, {"portrait": book.person(who, name, look) if who else Person(name, login, look)}, d.get("weapon") or "", alt)
 
 
 # ---- milestones ----------------------------------------------------------------------------------------------------

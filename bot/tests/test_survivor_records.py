@@ -13,6 +13,7 @@ import bt_progression  # noqa: E402
 import survivor_files as F  # noqa: E402
 import survivor_records as R  # noqa: E402
 from lb_help import NOW, STEAM  # noqa: E402
+from survivor_look import CLOTH, HAIR, simple_look, WORK  # noqa: E402
 from survivor_help import GOALS, economy, raw, sheet, stores  # noqa: E402
 
 
@@ -126,7 +127,7 @@ def test_a_player_without_any_file(world):
     files.set("economy", None)
     card = R.resident(book(world), who(world, "bob"), True)
     assert card.record["wallet"] == "not known" and card.record["skills"] is None and card.record["skills_note"]
-    assert card.cast["figure"].look is None and R.treasury(book(world)) is None
+    assert card.cast["figure"].look == simple_look(keys["bob"]) and R.treasury(book(world)) is None
     assert R.board(book(world)).record["boards"]["wallet"] == {"empty": "not counted yet"}
     assert R.resident(book(world), 10 ** 6) is None
 
@@ -190,6 +191,59 @@ def test_milestones(world):
     card = R.milestone(book(world), tess, "kills", 1000)
     assert card.record["title"] == "Walker Slayer" and "1,000 zombies" in card.alt
     assert "100 days" in R.milestone(book(world), tess, "days", 100).alt
+
+
+# ---- who is on the picture ----------------------------------------------------------------------------------------
+
+def test_a_simple_survivor_is_always_the_same_and_dressed():
+    looks = [simple_look(f"user:{i}") for i in range(60)]
+    assert looks == [simple_look(f"user:{i}") for i in range(60)] and len({json.dumps(x) for x in looks}) > 50
+    assert {x["female"] for x in looks} == {True, False}
+    for x in looks:
+        types = [w["type"] for w in x["worn"]]
+        assert len(types) in (3, 4) and types[0].startswith("Base.Trousers") and x["hair"]["style"] in HAIR[x["female"]]
+        assert not (x["female"] and "beard" in x) and all(w.get("tint", CLOTH[0]) in CLOTH for w in x["worn"])
+    man, woman = simple_look("a", False), simple_look("a", True)
+    assert (man["skin"], woman["skin"]) in [(f"MaleBody0{i}", f"FemaleBody0{i}") for i in range(1, 6)] and man["worn"] == woman["worn"]
+    assert [w["type"] for w in simple_look("a", True, "Police Officer")["worn"]] == [f"Base.{c}" for c in WORK[0][1]]
+
+
+def test_design_then_game_then_simple(world):
+    store, files, keys = world
+    tess, bob = who(world, "tess"), who(world, "bob")
+    assert book(world).person(tess).look["skin"] == "FemaleBody01"                          # BLib2 wrote it
+    files.set(R.LAST_DEATH + keys["bob"], {"female": True})
+    assert book(world).person(bob).look == simple_look(keys["bob"], True)
+    files.set(R.DESIGN + keys["tess"], {"look": {"female": False, "worn": []}, "stage": {"pose": "Salute", "at": .5}})
+    p = book(world).person(tess)
+    assert (p.look["female"], p.pose, p.at) == (False, "Salute", .5) and book(world).character(tess)["skin"] == "FemaleBody01"
+    assert R.board(book(world)).cast and R.memorial(book(world), DEATH).cast["portrait"].pose == "Salute"
+    files.set(R.DESIGN + keys["tess"], None)
+    assert book(world).person(tess).look["skin"] == "FemaleBody01" and book(world).person(tess).pose == ""
+
+
+def test_the_dead_are_shown_as_the_death_log_told(world):
+    look = R.memorial(book(world), {**DEATH, "survivor": "bob", "female": True, "profession": "Nurse"}).cast["portrait"].look
+    assert look == simple_look(world[2]["bob"], True, "Nurse") and look["female"]
+    assert R.memorial(book(world), {"survivor": "newcomer", "cause": "", "female": False}).cast["portrait"].look["female"] is False
+
+
+def test_every_simple_piece_is_in_the_game():
+    """Against the real game, where the studio's folders are set up."""
+    folders = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "studio", "folders.json")
+    if not os.path.isfile(folders):
+        pytest.skip("no game folder")
+    pytest.importorskip("numpy")
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(folders)), "scripts"))
+    import survivor_studio as S
+    import survivor_look as L
+    closet = S.Closet(json.load(open(folders, encoding="utf8"))[-1:])
+    pieces = {*L.TOPS, *L.OVER, *L.LEGS, *L.SHOES, *(c for _w, cs in L.WORK for c in cs)}
+    assert {f"Base.{p}" for p in pieces} <= set(closet.clothes)
+    assert set(L.HAIR[True]) <= set(closet.hair["female"]) and set(L.HAIR[False]) <= set(closet.hair["male"]) and set(L.BEARDS) <= set(closet.beards)
+    for i in range(40):                                      # nothing is taken off again, or left out
+        look = simple_look(str(i))
+        assert len(closet.clean(look)["worn"]) == len(look["worn"])
 
 
 def test_steps_are_those_of_the_card():

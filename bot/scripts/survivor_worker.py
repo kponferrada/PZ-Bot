@@ -34,6 +34,7 @@ import survivor_studio as S  # noqa: E402
 import templates as T  # noqa: E402
 
 VERSION = 1                                                    # goes up when the same look must be drawn anew
+LYING = ("On the back", "On the front")                        # not on a card where one stands
 KEPT = 400                                                     # drawn people kept on disk (about 0.3 MB each)
 # where each picture of a card goes, when the place has another name than the shot
 PLACE = {("board", k): "leader" for k in T.BOARDS}
@@ -60,15 +61,16 @@ class Drawer:
 
     # ---- people ------------------------------------------------------------------------
 
-    def person(self, look, shot):
-        """A look from the game as `shot` wants it; drawn once, then kept."""
-        look = self.closet.clean(look)
-        want = json.dumps([VERSION, shot, look], sort_keys=True).encode()
+    def person(self, look, shot, pose="", at=0):
+        """A look as `shot` wants it, in the pose of a studio design; drawn once, then kept."""
+        look, at = self.closet.clean(look), S.number(at, 0, 1, 0)
+        anim = None if "anim" in T.SHOTS[shot] or pose in LYING else self.closet.poses.get(pose)
+        want = json.dumps([VERSION, shot, look, *([anim, at] if anim else [])], sort_keys=True).encode()
         p = self.cache / f"{hashlib.sha256(want).hexdigest()[:32]}.png"
         if p.is_file():
             os.utime(p)
             return Image.open(p).convert("RGBA")
-        opt = dict(T.SHOTS[shot])
+        opt = {**T.SHOTS[shot], **({"anim": anim, "at": at} if anim else {})}
         im = R.render(self.closet.assets, look, opt.pop("size"), ss=1, **opt)
         tmp = p.with_suffix(".tmp")
         im.save(tmp, "PNG", compress_level=3)
@@ -100,7 +102,7 @@ class Drawer:
             shot, im = PLACE.get((card, place), place), None
             if who.get("look") and self.roots:
                 if time.monotonic() < end:
-                    im = attempt(self.person, who["look"], shot)
+                    im = attempt(self.person, who["look"], shot, who.get("pose"), who.get("at"))
                 else:
                     late.append(place)
             shots[place] = im or stand_in(who.get("name") or "?", who.get("face"), T.SHOTS[shot]["size"])

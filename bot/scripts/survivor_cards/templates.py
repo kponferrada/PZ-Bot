@@ -309,7 +309,7 @@ def resident(d, shots):
                     s.hand(x, y, row.rstrip(",") + (" and more" if cut else ""), 30, col, .3, max_w=490)
                     y += 34
                 free -= min(most, len(rows))
-    s.text(x0, 1156, f"{'Last seen ' if d.get('last_seen') else 'Skills, traits and look as last saved, ' if d.get('saved', True) else 'As of '}{d['as_of']}" if d.get("as_of") else "", 26, SOFT, max_w=500)
+    s.text(x0, 1156, f"{'Last seen ' if d.get('last_seen') else 'Skills and traits as last saved, ' if d.get('saved', True) else 'As of '}{d['as_of']}" if d.get("as_of") else "", 26, SOFT, max_w=500)
     c.lay(s.im, 590, 700, -.5, 1, .8)
     # the look, before a wall with marks for the height
     wall = Image.new("RGBA", (440, 830), (164, 159, 143, 255))

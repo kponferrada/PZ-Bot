@@ -186,7 +186,8 @@ class StatsCog(commands.Cog):
             else:
                 panel = await self._panel(state)
                 own = private and self._login_of(user_id) is not None and await self._own(user_id) == state.who
-                view = lb_views.build_view(state, panel, "record.jpg", private, ([], {}), line, record[1], own)
+                view = lb_views.build_view(state, panel, "record.jpg", private, ([], {}), line, record[1],
+                                           tuple(self.bot.get_cog("Survivors").own_buttons()) if own else ())
                 return view, discord.File(io.BytesIO(record[0]), filename="record.jpg")
         panel = panel or await self._panel(state)
         data = await self._picture(panel)

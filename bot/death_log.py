@@ -203,6 +203,7 @@ class DeathLogCog(commands.Cog):
             "deaths_today": deaths_today,
             "deaths_week": deaths_week,
             "profession": profession,
+            "female": {"female": True, "male": False}.get((d.get("gender") or "").strip().lower()),
             "details": details,
             "registry_serial": registry_serial,
             "issued_at": died_at,

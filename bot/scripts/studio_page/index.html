@@ -18,7 +18,7 @@
  <div id="say" role="status">Reading the closet...</div>
 </main>
 <nav id="tabs" role="tablist" aria-label="What to change">
- <button role="tab" data-v="clothes">Clothes</button><button role="tab" data-v="wearing">Wearing</button><button role="tab" data-v="body">Body</button><button role="tab" data-v="pose">Pose</button><button role="tab" data-v="keep">Keep</button>
+ <button role="tab" data-v="clothes">Clothes</button><button role="tab" data-v="wearing">Wearing</button><button role="tab" data-v="body">Body</button><button role="tab" data-v="pose">Pose</button><button role="tab" data-v="keep">Use</button>
 </nav>
 <div class="side" id="left">
  <section data-tab="clothes">
@@ -56,15 +56,21 @@
   <label><span>Backdrop</span><select id="backdrop"></select></label>
  </section>
  <section data-tab="keep">
+  <div id="cardlook" hidden>
+   <h2>On your cards</h2>
+   <button id="wear" class="go wide">Use on my cards</button>
+   <button id="reset" class="wide" hidden>Go back to my character's look</button>
+   <p class="dim">The survivor and the pose. The camera is the card's own.</p>
+  </div>
+  <p id="nolink" class="note" hidden>To use a design on your own cards, link your player with /linkme first.</p>
   <h2>Try it on a card</h2>
   <div class="pair" id="cards"></div>
   <p class="dim">Names and figures on the card are samples.</p>
   <h2>Your designs</h2>
   <div class="with"><select id="designs" aria-label="Open a design"></select><button id="drop">Delete</button></div>
   <div class="with"><input id="name" aria-label="Name of the design" placeholder="Name of the design" maxlength="48" autocomplete="off"><button id="save">Save</button></div>
-  <button id="mine" class="wide" hidden>Use my character's look</button>
   <h2 id="outhead">Picture</h2>
-  <button id="out" class="go wide">Export picture</button>
+  <button id="out" class="wide">Export picture</button>
   <p class="dim" id="outnote">The picture is kept in bot/studio/pictures.</p>
  </section>
 </div>

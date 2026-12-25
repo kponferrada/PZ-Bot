@@ -239,6 +239,50 @@ def test_off_or_not_drawn(world, monkeypatch):
     assert run(broken.record_picture(world[0].find_player("tess"), 1)) is None
 
 
+def test_the_death_log_tells_the_sex_for_other_cards(world, monkeypatch):
+    cog = cog_of(world, monkeypatch, off=("memorial_cards",))
+    assert run(cog.memorial_picture({**DEATH, "survivor": "bob", "female": True})) is None         # kept also while it is off
+    assert R.Book(world[0], world[1], "", NOW).person(world[0].find_player("bob")).look["female"] is True
+
+
+def test_the_way_to_the_studio(world, monkeypatch):
+    cog, opened = cog_of(world, monkeypatch), []
+
+    class Web:
+        shut = ""
+
+        def closed(self):
+            return self.shut
+
+        async def open_studio(self, interaction):
+            opened.append(interaction.user.id)
+    assert [i for _l, i in cog.own_buttons()] == ["sv:share"] and click(cog, "sv:studio").names == ["say"]
+    web, get = Web(), cog.bot.get_cog
+    cog.bot.get_cog = lambda n: web if n == "SurvivorWeb" else get(n)
+    assert [i for _l, i in cog.own_buttons()] == ["sv:studio", "sv:share"]
+    click(cog, "sv:studio", user=4)
+    assert opened == [4]
+    web.shut = "closed"
+    assert [i for _l, i in cog.own_buttons()] == ["sv:share"]
+
+
+def test_a_design_makes_a_new_picture_and_a_late_avatar_does_not(world, monkeypatch):
+    store, files, keys = world
+    cog = cog_of(world, monkeypatch)
+
+    def draw():
+        run(cog.draw(R.barangay_id(R.Book(store, files, "", NOW), store.find_player("tess"))))
+        return len(cog.drawer.asked)
+    assert draw() == 1
+
+    async def no_faces(_logins):
+        return {}
+    cog._stats().faces = no_faces
+    assert draw() == 1
+    files.set(R.DESIGN + keys["tess"], {"look": {"worn": []}, "stage": {"pose": "Salute", "at": 0}})
+    assert draw() == 2 and cog.drawer.asked[-1]["cast"]["figure"]["pose"] == "Salute"
+
+
 def test_own_record(world, monkeypatch):
     cog, tess = cog_of(world, monkeypatch), world[0].find_player("tess")
     assert run(cog.record_picture(tess, 1))[0] == b"jpeg" and cog.drawer.asked[-1]["record"]["wallet"] == 120

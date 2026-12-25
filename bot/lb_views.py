@@ -153,7 +153,7 @@ class _Buttons:
         return [discord.ui.ActionRow(*row) for row in self.rows if row]
 
 
-def _controls(state: State, panel: Panel, private: bool, choices: tuple, own: bool = False) -> list:
+def _controls(state: State, panel: Panel, private: bool, choices: tuple, extra: tuple = ()) -> list:
     b, menus, (weeks, groups) = _Buttons(), [], choices
     if state.view == "a":
         menus.append(_board_menu(state, ""))
@@ -196,9 +196,8 @@ def _controls(state: State, panel: Panel, private: bool, choices: tuple, own: bo
         b.go("Last weeks", replace(state, view="w"))
         b.go("All boards", State("a"))
         b.line()
-        if own:
-            b.rows[-1].append(discord.ui.Button(label="Let others see my skills and wallet, or stop it", style=GREY,
-                                                custom_id="sv:share"))
+        for label, custom_id in extra:
+            b.rows[-1].append(discord.ui.Button(label=label, style=GREY, custom_id=custom_id))
     elif state.view in "lw":
         b.go("Back to the card", replace(state, view="c"))
         b.go("Last weeks" if state.view == "l" else "Past lives", replace(state, view="w" if state.view == "l" else "l"))
@@ -215,7 +214,7 @@ def menu_choices(store: Store, state: State) -> tuple:
 
 
 def build_view(state: State, panel: Panel, picture: str, private: bool, choices: tuple,
-               line: str = "", alt: str = "", own: bool = False) -> discord.ui.LayoutView:
+               line: str = "", alt: str = "", extra: tuple = ()) -> discord.ui.LayoutView:
     """The message: the picture (an attachment called `picture`), then its menus and buttons.
 
     The view is stopped at once: discord.py then does not keep it, and the clicks come to `stats.py` alone.
@@ -225,7 +224,7 @@ def build_view(state: State, panel: Panel, picture: str, private: bool, choices:
         view.add_item(discord.ui.TextDisplay(line))
     view.add_item(discord.ui.MediaGallery(discord.MediaGalleryItem(
         f"attachment://{picture}", description=(alt or lb_boards.alt_text(panel))[:256])))
-    for row in _controls(state, panel, private, choices, own):
+    for row in _controls(state, panel, private, choices, extra):
         view.add_item(row)
     view.stop()
     return view

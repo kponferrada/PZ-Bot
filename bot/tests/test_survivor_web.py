@@ -20,6 +20,7 @@ import survivor_web as W  # noqa: E402
 from command_panel import PrivateInteraction  # noqa: E402
 
 GUILD, CHANNEL = 10, 77
+GAME = {"female": True, "worn": [], "held": []}
 LOOK = {"female": False, "worn": [{"type": "Base.Shirt_A"}], "held": []}
 
 
@@ -55,7 +56,11 @@ class Studio:
 
         async def who_of(user):
             return 5 if user == 1 else None
-        cards = types.SimpleNamespace(files=self.files, drawer=self.drawer, who_of=who_of, store=types.SimpleNamespace(person=lambda _w: {"key": "k"}))
+
+        async def make(build):
+            design = self.files.get(W.DESIGN + "k")
+            return build(types.SimpleNamespace(design=lambda _w: design, character=lambda _w: GAME))
+        cards = types.SimpleNamespace(files=self.files, drawer=self.drawer, who_of=who_of, make=make, store=types.SimpleNamespace(person=lambda _w: {"key": "k"}))
         config = {"GUILD_ID": GUILD, "STUDIO_PORT": 1, "STUDIO_PUBLIC_URL": "https://studio.example/", **config}
         self.cog = W.SurvivorWeb(types.SimpleNamespace(
             config=types.SimpleNamespace(**config), application_id=42, get_cog=lambda _n: cards, get_guild=lambda i: guild if i == GUILD else None,
@@ -104,7 +109,7 @@ def test_a_link_works_once_and_not_for_long(tmp_path):
         assert s.cog.link(1, CHANNEL).startswith("https://studio.example/#t=")
         t = ticket(s)
         code, got = await ask("/api/enter", {"ticket": t})
-        assert code == 200 and got["name"] == "Tess" and got["designs"] == [] and got["linked"] is False
+        assert code == 200 and got["name"] == "Tess" and got["designs"] == [] and got["linked"] and got["look"] == GAME and got["custom"] is False
         assert (await ask("/api/enter", {"ticket": t}))[0] == 403
         old, new = ticket(s), ticket(s)                       # a newer link ends the one before
         assert (await ask("/api/enter", {"ticket": old}))[0] == 403 and (await ask("/api/enter", {"ticket": new}))[0] == 200
@@ -140,7 +145,7 @@ def test_nothing_without_a_session(tmp_path):
         assert (await ask("/api/catalog"))[0] == 401 and (await ask("/api/render", {"look": LOOK}, "wrong"))[0] == 401
         token = (await ask("/api/enter", {"ticket": ticket(s)}))[1]["token"]
         assert (await ask("/api/catalog", token=token))[1] == {"do": "catalog"} and (await ask("/api/catalog", token=token))[0] == 200
-        assert [a[0] for a in s.drawer.asked] == ["catalog"]                                 # drawn up once
+        assert [a[0] for a in s.drawer.asked] == ["clean", "catalog"]                                 # drawn up once
         assert (await ask("/api/nope", {}, token))[0] == 404 and (await ask("/config.env"))[0] == 404
         assert (await ask("/api/save", {"name": "x" * W.MAX_BODY}, token))[0] == 413
         r = await c.post("/api/render", data="{}", headers={"Authorization": f"Bearer {token}", "Content-Type": "text/plain"})
@@ -187,9 +192,25 @@ def test_designs_are_the_players_own(tmp_path):
         s.files.set("designs 1", {str(i): {} for i in range(W.MOST_DESIGNS)})
         assert (await ask("/api/save", {"look": LOOK, "name": "One more"}, tess))[0] == 400 and (await ask("/api/save", {"look": LOOK, "name": "3"}, tess))[0] == 200
         assert "3" not in (await ask("/api/delete", {"name": "3"}, tess))[1]["designs"]
-        assert (await ask("/api/mine", {}, tess))[0] == 400
-        s.files.put("sheet", "k", 1, {"look": LOOK})
-        assert (await ask("/api/mine", {}, tess))[1] == {"look": LOOK} and (await ask("/api/mine", {}, bob))[0] == 400
+    with_page(s, talk)
+
+
+def test_a_design_on_the_own_cards(tmp_path):
+    s = Studio(tmp_path)
+    s.members[2] = types.SimpleNamespace(display_name="Bob", mention="<@2>", guild=s.members[1].guild)
+
+    async def talk(ask, _c):
+        tess, bob = [(await ask("/api/enter", {"ticket": ticket(s, u)}))[1] for u in (1, 2)]
+        assert bob["linked"] is False and "look" not in bob
+        for do in ("wear", "reset"):                         # not linked: there are no cards to put it on
+            code, got = await ask(f"/api/{do}", {"look": LOOK}, bob["token"])
+            assert code == 400 and "/linkme" in got["error"]
+        assert (await ask("/api/wear", {"look": LOOK, "pose": "Salute", "at": .4, "yaw": 90, "player": "bob"}, tess["token"]))[0] == 200
+        assert s.files.get(W.DESIGN + "k") == {"look": LOOK, "stage": {"pose": "Salute", "at": .4}}
+        got = (await ask("/api/enter", {"ticket": ticket(s)}))[1]                 # the studio opens with it
+        assert got["look"] == LOOK and got["custom"] and got["stage"]["pose"] == "Salute"
+        got = (await ask("/api/reset", {}, tess["token"]))[1]
+        assert got["look"] == GAME and got["custom"] is False and s.files.get(W.DESIGN + "k") is None
     with_page(s, talk)
 
 

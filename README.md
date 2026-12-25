@@ -391,9 +391,18 @@ Cards drawn as things from the barangay, with the player's character in 3D.
   first looked is not announced.
 - Each person can have one new card drawn every 30 seconds. A card that was already drawn comes at once.
 
+Who is on the picture, the first that there is:
+
+1. the design the player put on their cards in the [survivor studio](#survivor-studio) (**Use on my cards**);
+2. the character as BLib2 wrote it: body, hair, clothes, what is in the hands (on a memorial: as it died);
+3. a simple survivor the bot makes up: plain clothes, always the same for the same player. The death log's gender and
+   occupation are used where they are known; the rest is not what the character really looks like.
+
+Only without the art folders (below), or when drawing fails, it is the Discord picture or the first letter of the name.
+
 Where the parts come from: figures from the leaderboards, titles from Barangay Tales 2's export, clothes, skills and traits
 from BLib2's `characters/` files, wallets from BLib2 Economy's `economy.json`. Until the server writes the last two, cards
-show the Discord picture (or the first letter of the name), "not on record yet" and "not known", and `/economy` says that
+show simple survivors, "not on record yet" and "not known", and `/economy` says that
 it has no numbers.
 
 **To draw characters** the bot needs its own copy of the game's and the clothing mods' art. It is other people's art: keep
@@ -412,8 +421,10 @@ certificates and the player card with the graph are shown as before.
 
 ### Survivor studio
 
-Dress and pose a survivor, turn it, try it on a card, save up to 20 designs and post the picture in the channel. It works
-on phones, in narrow panes and on a desktop. It needs `SURVIVOR_ART_DIRS` and is off until `STUDIO_PORT` is set.
+Dress and pose a survivor, turn it, try it on a card, save up to 20 designs and post the picture in the channel. It opens
+with the player's own survivor. **Use on my cards** puts the design and its pose on all their cards (they must be linked,
+`/linkme`); **Go back to my character's look** takes it off. **Customize my look** on `/whoami` and on your own `/stats`
+opens it too. It works on phones, in narrow panes and on a desktop. It needs `SURVIVOR_ART_DIRS` and is off until `STUDIO_PORT` is set.
 
 1. `STUDIO_PORT=8790`. The bot listens on `127.0.0.1` only. Put an HTTPS address in front of it (a reverse proxy such as
    Caddy or nginx, or a tunnel).
@@ -424,6 +435,29 @@ on phones, in narrow panes and on a desktop. It needs `SURVIVOR_ART_DIRS` and is
    → the address without `https://`; **OAuth2**: add the redirect `https://127.0.0.1` and copy the **Client Secret** into
    `DISCORD_CLIENT_SECRET`. Then `STUDIO_ACTIVITY=true` and restart. Discord opens an Activity that is not published only
    for the application's developer team; keep `STUDIO_PUBLIC_URL` set, it is used when the Activity cannot be opened.
+
+**First on the test bot, with the private link.** On the VPS, in the test checkout (`develop`):
+
+1. `bot/.venv/bin/pip install -r bot/requirements.txt` (numpy).
+2. Unpack the art zip outside the checkouts, for example `/opt/survivor-art` (live and test can share it).
+3. Point a name at the VPS, for example `studio-test.<your domain>`, and let [Caddy](https://caddyserver.com/docs/install)
+   get the certificate (ports 80 and 443 must be open). `/etc/caddy/Caddyfile`:
+
+   ```
+   studio-test.example.com {
+       reverse_proxy 127.0.0.1:8791
+   }
+   ```
+
+4. In the test bot's `config.env` (leave `STUDIO_ACTIVITY=false`; the live bot later gets another port and name):
+
+   ```
+   SURVIVOR_ART_DIRS=/opt/survivor-art/1;/opt/survivor-art/2;/opt/survivor-art/3
+   STUDIO_PORT=8791
+   STUDIO_PUBLIC_URL=https://studio-test.example.com
+   ```
+
+5. Restart the test bot. The log says `[Studio] Serving on 127.0.0.1:8791`. Then `/studio` in Discord.
 
 Only members of the server get in. A picture is posted only in the channel the studio was opened from, where that member
 may post pictures themself, once a minute. The same studio runs on your own PC with
@@ -660,7 +694,8 @@ jackpots, whitelist, …). The next tag should be `v0.5.0`.
 | Every player shows as new | `SFTP_SERVER_DB` wrong or unreadable; look for `[PlayerTracker] Cannot read …` / `Seeded N known player(s)` in the log |
 | No @-mention on announcements | `NOTIFY_ROLE_ID` (or the event `*_ROLE_ID`) is `0` |
 | `[Survivors] numpy is not installed` | `bot/.venv/bin/pip install -r requirements.txt` |
-| Survivor cards show Discord pictures, not characters | `SURVIVOR_ART_DIRS` is empty or wrong, or the server has no `characters/` files yet |
+| Survivor cards show Discord pictures, not people | `SURVIVOR_ART_DIRS` is empty or wrong |
+| The person on a card does not look like the character | the server has no `characters/` files yet: it is the made-up simple survivor |
 | `/studio`: "not set up on this server yet" | needs `STUDIO_PORT`, the art folders, and `STUDIO_PUBLIC_URL` or `STUDIO_ACTIVITY=true` with the client secret |
 | `previous command not consumed after 5s` | the mod that reads that bridge file is missing or not polling |
 

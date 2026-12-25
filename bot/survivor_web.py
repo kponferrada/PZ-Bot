@@ -31,6 +31,7 @@ from discord import app_commands
 from discord.ext import commands
 
 import survivor_draw
+from survivor_records import DESIGN
 
 PAGE = Path(__file__).resolve().parent / "scripts" / "studio_page"
 FONTS = Path(__file__).resolve().parent / "assets" / "fonts"
@@ -125,6 +126,10 @@ class SurvivorWeb(commands.Cog):
 
     @app_commands.command(name="studio", description="Open the survivor studio: dress and pose a survivor, and share the picture.")
     async def cmd_studio(self, interaction: discord.Interaction) -> None:
+        await self.open_studio(interaction)
+
+    async def open_studio(self, interaction: discord.Interaction) -> None:
+        """Answer a command or a button with the studio."""
         why = self.closed()
         if why:
             await interaction.response.send_message(why, ephemeral=True)
@@ -207,23 +212,32 @@ class SurvivorWeb(commands.Cog):
         token = secrets.token_urlsafe(32)
         self._sessions[token] = Session(
             user_id, channel_id, next((s.drawing for s in self._sessions.values() if s.user_id == user_id), None))
-        look = await self._own_look(user_id)
-        return {"token": token, "name": member.display_name, "designs": sorted(await self._designs(user_id)), "linked": look is not None}
+        me = await self._me(user_id)
+        return {"token": token, "name": member.display_name, "designs": sorted(await self._designs(user_id)), "linked": me is not None, **(me or {})}
 
     # ---- what the page asks ------------------------------------------------------------------------
 
     async def _designs(self, user_id: int) -> dict:
         return await asyncio.to_thread(self._cards().files.get, f"designs {user_id}") or {}
 
-    async def _own_look(self, user_id: int) -> Optional[dict]:
+    async def _me(self, user_id: int) -> Optional[dict]:
+        """{look, stage, custom} as on this member's cards now, None when they are not linked to a player."""
+        who = await self._cards().who_of(user_id)
+        if who is None:
+            return None
+
+        def read(book):
+            return book.design(who) or {"look": book.character(who)}, book.design(who) is not None
+        now, custom = await self._cards().make(read)
+        _head, look = await self._ask("clean", look=now["look"])
+        return {"look": json.loads(look), "stage": now.get("stage") or {}, "custom": custom}
+
+    async def _my_note(self, user_id: int) -> str:
         cog = self._cards()
         who = await cog.who_of(user_id)
         if who is None:
-            return None
-        person = await asyncio.to_thread(cog.store.person, who)
-        sheet = await asyncio.to_thread(cog.files.sheet, person["key"]) if person else None
-        look = (sheet or {}).get("look")
-        return look if isinstance(look, dict) else None
+            raise Refused("Your Discord account is not linked to a player yet. Link it with /linkme.")
+        return DESIGN + (await asyncio.to_thread(cog.store.person, who))["key"]
 
     async def _ask(self, do: str, **what) -> tuple:
         try:
@@ -271,12 +285,19 @@ class SurvivorWeb(commands.Cog):
         await asyncio.to_thread(self._cards().files.set, f"designs {session.user_id}", designs)
         return {"designs": sorted(designs)}
 
-    async def mine(self, session, _ask):
-        look = await self._own_look(session.user_id)
-        if look is None:
-            raise Refused("The server has not told the barangay what your character looks like yet.")
-        _head, data = await self._ask("clean", look=look)
-        return {"look": json.loads(data)}
+    async def wear(self, session, ask):
+        """Put this design on the member's own cards."""
+        note = await self._my_note(session.user_id)
+        _head, look = await self._ask("clean", look=ask.get("look"))
+        stage = {k: v for k, v in stage_of(ask).items() if k in ("pose", "at")}
+        await asyncio.to_thread(self._cards().files.set, note, {"look": json.loads(look), "stage": stage})
+        return {"said": "Your cards show this survivor from now on."}
+
+    async def reset(self, session, _ask):
+        """Back to the character as it is in the game."""
+        note = await self._my_note(session.user_id)
+        await asyncio.to_thread(self._cards().files.set, note, None)
+        return {**await self._me(session.user_id), "said": "Your cards show your character again."}
 
     async def share(self, session, ask):
         """Post the picture in the channel the studio was opened from, where this member may post pictures themself."""
@@ -319,7 +340,7 @@ class SurvivorWeb(commands.Cog):
         app.router.add_get("/api/start", self._start)
         app.router.add_get("/api/catalog", self._get_catalog)
         app.router.add_post("/api/enter", self._post_enter)
-        app.router.add_post("/api/{do:render|card|save|open|delete|mine|share}", self._post)
+        app.router.add_post("/api/{do:render|card|save|open|delete|wear|reset|share}", self._post)
         return app
 
     @web.middleware

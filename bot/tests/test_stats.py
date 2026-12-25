@@ -305,6 +305,9 @@ class Cards:
     def on(self):
         return True
 
+    def own_buttons(self):
+        return [("Customize my look", "sv:studio"), ("Share", "sv:share")]
+
     async def record_picture(self, who, user_id):
         self.asked.append((who, user_id))
         if self.say:
@@ -325,7 +328,7 @@ def test_the_drawn_record(full, monkeypatch):
     i = ask(cards)                                           # your own: only you see it
     assert i.log[0][1].get("ephemeral") and cards.asked == [(tess, 1)]
     ids = _ids(i.log[1][1]["view"])
-    assert "sv:share" in ids and any(x.startswith("lb:show") for x in ids) and len(ids) == len(set(ids))
+    assert {"sv:share", "sv:studio"} <= set(ids) and any(x.startswith("lb:show") for x in ids) and len(ids) == len(set(ids))
     i = ask(cards, player="bob")                             # somebody else's: for the channel
     assert not i.log[0][1].get("ephemeral") and cards.asked[-1] == (bob, 1)
     assert "sv:share" not in _ids(i.log[1][1]["view"])

@@ -50,13 +50,13 @@ async function enter(){
  else if(d){say("Asking Discord who you are...");ask={code:await d.code(home.client_id),instance:d.instance}}
  else throw Error("Open the studio in Discord with /studio.");
  Object.assign(home,await(await call("enter",ask)).json());key=home.token;
- $("who").textContent=home.name;$("mine").hidden=!home.linked;
+ $("who").textContent=home.name;$("cardlook").hidden=!home.linked;$("nolink").hidden=!!home.linked;$("reset").hidden=!home.custom;
  $("outhead").textContent="Show it to the others";$("out").textContent="Post in the channel";$("outnote").textContent="The bot posts the picture with your name in the channel where you opened the studio.";
 }
 
 // ---- pictures: one at a time, the newest wish wins; a rough one while hands move, a sharp one when they rest --------
 const kept=new Map();
-let busy=false,again=null,later=0,moving=false;
+let told="",busy=false,again=null,later=0,moving=false;
 function keep(k,url){kept.set(k,url);if(kept.size>70){const[a,u]=kept.entries().next().value;if($("pic").src!==u)URL.revokeObjectURL(u);kept.delete(a)}}
 const snap=(v,s)=>Math.round(v/s)*s;
 function wish(size){
@@ -76,7 +76,7 @@ async function show(size){
   const url=URL.createObjectURL(await(await call(path,ask)).blob());
   keep(k,url);good=true;
   if(!again||moving)$("pic").src=url;
-  if(!again)say(card?"A sample card with this survivor.":home.mode==="local"||!moving?look.worn.length+" clothes on. Drag to turn.":"");
+  if(!again&&size!=="sharp")say(told||(card?"A sample card with this survivor.":home.mode==="local"||!moving?look.worn.length+" clothes on. Drag to turn.":""));told="";
  }catch(e){say(e.message,true)}
  clearTimeout(spin);$("stage").classList.remove("busy");busy=false;
  if(again){const s=again;again=null;show(moving?"quick":s==="quick"?"preview":s)}else if(good)after(size);
@@ -164,7 +164,8 @@ async function start(){
  for(const l of Object.values(twin))if(l.length>1)for(const c of l)c.name+=" ("+c.type.split(".").pop().replace(/_/g," ")+")";
  for(const c of[...C.clothes,...C.held])c.words=(c.name+" "+c.type).toLowerCase();
  look={female:false,skin:C.skins.find(s=>s.startsWith("Male")),hair:{style:"Messy",color:[.16,.1,.07]},worn:[],held:[],blood:{},dirt:{}};
- for(const t of["Base.Tshirt_DefaultTEXTURE_TINT","Base.Trousers_Denim","Base.Shoes_ArmyBoots"])if(by[t])wear(by[t],true);
+ if(home.look)[look,stage]=[{...look,...home.look},{...stage,...home.stage}];
+ else for(const t of["Base.Tshirt_DefaultTEXTURE_TINT","Base.Trousers_Denim","Base.Shoes_ArmyBoots"])if(by[t])wear(by[t],true);
  options($("loc"),[...new Set(C.clothes.map(c=>c.loc))].map(l=>[l,place(l)]).sort((a,b)=>a[1].localeCompare(b[1])),"","Every place");
  options($("pose"),C.poses);options($("light"),C.lights.map(l=>[l,cap(l)]));options($("backdrop"),C.backdrops);options($("spot"),C.spots.map(s=>[s,where(s)]),"primary");
  names(home.designs||C.designs||[]);
@@ -184,7 +185,8 @@ async function start(){
  $("save").onclick=()=>doing("save","",async()=>{const r=await(await call("save",{look,...stage,name:$("name").value})).json();names(r.designs,r.saved);say("Saved as "+r.saved+".")});
  $("designs").onchange=()=>{const n=$("designs").value;$("drop").disabled=!n;if(n)doing("designs","",async()=>{take_on(await(await call("open",{name:n})).json());$("name").value=n})};
  $("drop").onclick=()=>{const n=$("designs").value;if(n&&confirm_twice($("drop")))doing("drop","",async()=>{names((await(await call("delete",{name:n})).json()).designs);say("Deleted "+n+".")})};
- $("mine").onclick=()=>doing("mine","Looking up your character...",async()=>take_on(await(await call("mine",{})).json()));
+ $("wear").onclick=()=>doing("wear","",async()=>{const r=await(await call("wear",{look,...stage})).json();$("reset").hidden=false;say(r.said)});
+ $("reset").onclick=()=>doing("reset","",async()=>{const r=await(await call("reset",{})).json();$("reset").hidden=true;told=r.said;take_on(r)});
  $("out").onclick=()=>doing("out","Drawing the large picture...",async()=>{const r=await(await call(home.mode==="local"?"export":"share",{look,...stage,card,name:$("name").value||"survivor"})).json();say(r.said||"Picture kept: "+r.file)});
  const turn=(dx,dy)=>{stage.yaw=Math.round((stage.yaw+dx+540)%360)-180;stage.pitch=Math.round(Math.max(-20,Math.min(70,stage.pitch+dy)));$("yaw").value=stage.yaw;$("pitch").value=stage.pitch;show()};
  let from=null;const st=$("stage"),end=()=>{if(!from)return;from=null;moving=false;st.classList.remove("drag");show()};
@@ -197,4 +199,6 @@ async function start(){
 }
 // no pop-ups inside Discord: the button itself asks
 function confirm_twice(b){if(b.dataset.sure){delete b.dataset.sure;b.textContent="Delete";return true}b.dataset.sure=1;b.textContent="Sure?";setTimeout(()=>{delete b.dataset.sure;b.textContent="Delete"},3000);return false}
+// a second one-time link opened in this same tab changes only what is after the #
+addEventListener("hashchange",()=>{if(location.hash.startsWith("#t="))location.reload()});
 start();

@@ -6,6 +6,7 @@ for the resident's record, `death_log.py` for the memorial.
 
 What a button does is in its custom id, so the buttons still work after a restart:
   sv:show:<card>|<who>   post what an answer only one person sees        sv:mine   your own line in the treasury
+  sv:studio              open the survivor studio
   sv:share               let others see your skills, traits and wallet, or stop it
 """
 
@@ -158,13 +159,14 @@ class Survivors(commands.Cog):
     async def draw(self, card: records.Card, user_id: int = 0) -> bytes:
         """The JPEG of a card. NotDrawn when there is none; Say when this person has to wait."""
         stats = self._stats()
-        logins = {p.login for p in card.cast.values() if p.login and not (p.look and self.drawer.art)}
+        logins = {p.login for p in card.cast.values() if p.login}         # the Discord picture is there if drawing fails
         faces = await stats.faces(logins) if stats and logins else {}
-        cast = {place: {"name": p.name, "look": p.look if self.drawer.art else None,
+        cast = {place: {"name": p.name, "look": p.look if self.drawer.art else None, "pose": p.pose, "at": p.at,
                         "face": base64.b64encode(faces[p.login]).decode() if faces.get(p.login) else None}
                 for place, p in card.cast.items()}
         ask = {"card": card.card, "record": card.record, "cast": cast, "prop": card.prop}
-        key = hashlib.sha256(json.dumps(ask, sort_keys=True).encode()).hexdigest()
+        same = {**ask, "cast": {k: {**c, "face": None} if c["look"] else c for k, c in cast.items()}}
+        key = hashlib.sha256(json.dumps(same, sort_keys=True).encode()).hexdigest()
         if key in self._cards:
             self._cards.move_to_end(key)
             return self._cards[key]
@@ -201,8 +203,21 @@ class Survivors(commands.Cog):
             self._log(f"record not drawn: {e}")
             return None
 
+    def _note_death(self, death: dict) -> None:
+        """Keep whether the character was a woman or a man, for the simple survivor on the player's other cards."""
+        who = self.store.find_player(death["survivor"])
+        if who is not None and death.get("female") is not None:
+            self.files.set(records.LAST_DEATH + self.store.person(who)["key"], {"female": death["female"]})
+
+    def own_buttons(self) -> list:
+        """[(label, custom id)] on a player's own record."""
+        web = self.bot.get_cog("SurvivorWeb")
+        return [("Customize my look", PREFIX + "studio")] * bool(web and not web.closed()) + \
+            [("Let others see my skills and wallet, or stop it", PREFIX + "share")]
+
     async def memorial_picture(self, death: dict) -> Optional[tuple]:
         """(JPEG, alt text) for a death, or None: the death certificate is posted instead."""
+        await asyncio.to_thread(self._note_death, death)
         if not self.on("memorial_cards"):
             return None
         position = death_card.parse_position(death.get("location") or "")
@@ -234,7 +249,7 @@ class Survivors(commands.Cog):
         """-> (card, buttons)"""
         if kind == "id":
             card = await self.make(records.barangay_id, who)
-            buttons = [("Full record", f"lb:go1:{State('r', 'season', 'zombieKills', who=who).text()}")]
+            buttons = [("Full record", f"lb:go1:{State('r', 'season', 'zombieKills', who=who).text()}"), *self.own_buttons()[:-1]]
             missing = "The barangay has no figures for that player yet."
         elif kind == "board":
             card = await self.make(records.board)
@@ -328,6 +343,9 @@ class Survivors(commands.Cog):
             await self.answer(interaction, "treasury", who, True)
         elif action == "share":
             await self._share(interaction)
+        elif action == "studio":
+            web = self.bot.get_cog("SurvivorWeb")
+            await (web.open_studio(interaction) if web else self._refuse(interaction, OFF))
         elif action.startswith("show:"):
             kind, who = action[5:].split("|")
             who = int(who) or None
