@@ -30,6 +30,8 @@ FEATURES = {
     "chat_relay": "In-game \u2194 Discord chat relay",
     "status_dashboard": "Status dashboard (auto-updating panel)",
     "whitelist": "Whitelist application notifications",
+    "leaderboard_message": "Leaderboard message that updates itself",
+    "weekly_winners": "Weekly winners post",
     "item_grants": "Item grants and kits from Discord (/give, /givekit, /kits)",
 }
 

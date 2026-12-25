@@ -8,7 +8,6 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import aegis_stats  # noqa: E402
 import lua_bridge  # noqa: E402
 from sftp_client import complete_utf8_length  # noqa: E402
 
@@ -48,13 +47,6 @@ def test_mtime_age_is_skew_immune():
     assert lua_bridge._mtime_age(path, 1000.0 + host_ahead, now_mono=150.0, now_wall=1100.0) == 100.0
     # A new write resets it.
     assert lua_bridge._mtime_age(path, 1200.0 + host_ahead, now_mono=160.0, now_wall=1110.0) == 0.0
-
-
-def test_aegis_find_user_ignores_case():
-    data = {"Silvast": {}, "bob": {}}
-    assert aegis_stats.find_user(data, "silvast") == "Silvast"
-    assert aegis_stats.find_user(data, "bob") == "bob"
-    assert aegis_stats.find_user(data, "nobody") is None
 
 
 def test_newest_matching_uses_one_readdir():

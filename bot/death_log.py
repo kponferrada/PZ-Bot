@@ -19,9 +19,10 @@ from typing import Optional, Tuple
 import discord
 from discord.ext import commands, tasks
 
-import aegis_stats
 import death_store
 import game_files
+import lb_store
+import lb_sync
 import sftp_client
 from death_card import format_location, render_death_card
 
@@ -55,6 +56,7 @@ class DeathLogCog(commands.Cog):
         self._pos = 0
         self._buffer = ""
         self._saw_absent = False  # True once we've observed the file missing
+        self._written_at = None   # the log file's own time (the game server's clock)
         self._active = bool(self._lua_dir)
         if not self._active:
             print("[DeathLog] Disabled (SFTP_LUA_DIR not set).")
@@ -153,14 +155,13 @@ class DeathLogCog(commands.Cog):
         details = d.get("details") or ""
         died_at = datetime.datetime.now(_TZ)
 
-        # Death count comes from Aegis Panel's ledger (authoritative). Aegis
-        # flushes at most once a minute, so the just-detected death usually
-        # isn't on disk yet — add 1.
-        death_count = await aegis_stats.get_field(self.bot, survivor, "deaths", force=True) + 1
-
-        # Record this death, then read this survivor's own day/week counts
-        # (all-time total stays Aegis's authoritative ledger).
-        death_store.record_death(survivor, game_date_time)
+        # Record this death first: its number is the deaths in the copied
+        # leaderboard files plus the ones logged after those files' time.
+        if not death_store.record_death(survivor, game_date_time, self._written_at):
+            print(f"[DeathLog] Already posted: {survivor}, {game_date_time}")
+            return
+        in_files, files_at = await asyncio.to_thread(lb_sync.deaths_in_files, lb_store.get(), survivor)
+        death_count = death_store.number_death(survivor, in_files, files_at)
         deaths_today = death_store.count_today(survivor)
         deaths_week = death_store.count_week(survivor)
         registry_serial = death_store.count_all()
@@ -255,6 +256,7 @@ class DeathLogCog(commands.Cog):
 
             size = st[0]
             self.bot.state.death_log_active = True
+            self._written_at = st[1] or None
 
             if self._file is None:
                 # File just appeared. If we had seen it missing (it was freshly

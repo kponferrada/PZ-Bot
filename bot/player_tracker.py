@@ -4,8 +4,8 @@ Player Tracker Extension (SFTP).
 Tails the PZ server `*_user.txt` log over SFTP for join events and sends
 welcome / welcome-back messages to Discord only (in-game join/leave is handled
 Also detects player deaths and posts a death notification. Death counts and
-all player stats come from Aegis Panel's ledger (see `aegis_stats`), not a
-local duplicate counter.
+the first list of known players come from the bot's copy of BLib2's leaderboards
+(see `lb_sync`, `death_store.number_death`).
 
 Log file detection:
   - Looks in SFTP_LOGS_DIR for the newest file ending in _user.txt
@@ -36,7 +36,9 @@ from typing import Optional
 import discord
 from discord.ext import commands, tasks
 
-import aegis_stats
+import death_store
+import lb_store
+import lb_sync
 import season
 import player_banner
 import sftp_client
@@ -202,6 +204,7 @@ class PlayerTrackerCog(commands.Cog):
         self._last_seed_attempt = 0.0
         self._pending_leave: dict = {}
         self._buffer = ""        # trailing partial line from the last read
+        self._log_time = None     # the log file's own time (the game server's clock)
         self._last_scan = 0.0     # monotonic time of the last Logs/ listing
         self._tasks: set = set()  # strong refs so fire-and-forget tasks aren't GC'd
 
@@ -230,9 +233,9 @@ class PlayerTrackerCog(commands.Cog):
             print(f"[PlayerTracker] Skipping death for unknown entity {name!r} (vanilla-bug false positive)")
             return
         details = details or {}
-        # Death count comes from Aegis Panel's ledger. Aegis flushes at most once
-        # a minute, so the just-detected death usually isn't on disk yet — add 1.
-        death_count = await aegis_stats.get_field(self.bot, name, "deaths", force=True) + 1
+        death_store.record_death(name, at=details.get("at"))
+        in_files, files_at = await asyncio.to_thread(lb_sync.deaths_in_files, lb_store.get(), name)
+        death_count = death_store.number_death(name, in_files, files_at)
         if not self.bot.features.is_enabled("deaths"):
             print(f"[PlayerTracker] Death -> {name} (#{death_count}) (notifications disabled)")
             return
@@ -329,7 +332,7 @@ class PlayerTrackerCog(commands.Cog):
             m = _DEATH_RE.match(line)
             if m:
                 name = m.group(1)
-                details = {}
+                details = {"at": self._log_time}
                 if m.group(2) is not None:
                     details["location"] = f"X: {m.group(2)}, Y: {m.group(3)}"
                 if m.group(5) is not None:
@@ -382,6 +385,7 @@ class PlayerTrackerCog(commands.Cog):
                     return
                 if st[0] == self._file_pos:
                     return
+                self._log_time = st[1] or None
                 if st[0] < self._file_pos:
                     self._file_pos = 0  # truncated
                     self._buffer = ""
@@ -446,12 +450,12 @@ class PlayerTrackerCog(commands.Cog):
     async def _seed_known_players(self):
         if season.fresh_start():
             # After /seasonreset everyone's first join is new: last season's
-            # players on the server (Aegis, pzserver.db) are not seeded.
+            # players on the server (leaderboards, pzserver.db) are not seeded.
             self._seeded = True
             return
-        # Prefer Aegis Panel's ledger (authoritative); fall back to the server's
-        # players.db when Aegis isn't present yet.
-        known = await aegis_stats.known_players(self.bot, force=True)
+        # Everyone in the copied leaderboards; before the first copy, the server's
+        # own player database.
+        known = await asyncio.to_thread(lb_sync.known_players, lb_store.get())
         if not known:
             known = await self._read_server_known_players()
         if not known:
@@ -465,7 +469,7 @@ class PlayerTrackerCog(commands.Cog):
                 [(u, now, now) for u in known],
             )
         self._seeded = True
-        print(f"[PlayerTracker] Seeded {len(known)} known player(s) from the server's players.db")
+        print(f"[PlayerTracker] Seeded {len(known)} known player(s)")
 
     @_tail_user_log.before_loop
     async def _before_tail(self):

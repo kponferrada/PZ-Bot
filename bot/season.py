@@ -17,8 +17,9 @@ It also takes back what the bot gave during the season:
     removed and the reply lists the accounts; the archived CSV keeps them.
   - the whitelist role (WHITELIST_ROLE_ID) from everyone who has it
   - the rank roles from everyone who has one (RANK_LADDER_ROLES)
-Characters, Aegis stats and the BT export live on the game server and are not
-touched (a server wipe resets those). Bot settings (feature toggles, restart
+Characters and the Barangay Tales export live on the game server and are not
+touched (a server wipe resets those). The leaderboards (leaderboards.db) keep
+every season: a reset only agrees to the next new season on the server. Bot settings (feature toggles, restart
 and mod-update state, the 24-hour player graph) are not season data and stay.
 
 `season_state.json` records the current season and the archived ones. After a
@@ -27,6 +28,7 @@ server, so last season's players are not counted as returning.
 """
 from __future__ import annotations
 
+import asyncio
 import csv
 import datetime
 import json
@@ -40,6 +42,8 @@ from discord import app_commands
 from discord.ext import commands
 
 import death_store
+import lb_store
+import lb_sync
 import player_tracker
 import roles
 from checks import admin_only
@@ -205,6 +209,11 @@ class SeasonCog(commands.Cog):
                 lock.release()
 
         notes = []
+        try:
+            await asyncio.to_thread(lb_sync.next_season, lb_store.get())
+            notes.append("Leaderboards: every season is kept. The bot goes over to the new one when the server has it.")
+        except sqlite3.Error as e:
+            notes.append(f"Leaderboards: `{e}`. Run `/leaderboardsync` once the new season is on the server.")
         rank = self.bot.get_cog("RankSync")
         if rank is not None:
             counts["rank_links.json"], _ = await rank.unlink_all(backup=dest / "rank_links.json")
