@@ -14,9 +14,9 @@ import types
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import game_files  # noqa: E402
+import lb_files  # noqa: E402
 import lua_bridge  # noqa: E402
 import death_log  # noqa: E402
-import aegis_stats  # noqa: E402
 import bt_progression  # noqa: E402
 
 ROOT = "/srv/Zomboid"
@@ -137,7 +137,7 @@ def test_owner_ids_for_the_wip_server_and_unknown_files(monkeypatch):
     assert run(game_files.read_path("player-death-logging.log")) == MS + "/blib2-admin-wip/player-death-logging.log"
     assert "nonsense" not in game_files.describe()["ids"]
     assert run(game_files.write_path("someone_elses.txt")) == LUA + "/someone_elses.txt", "no owner: Lua/"
-    assert game_files.parse_ids("aegis=AP2,=x,blib2=") == {"aegis": "AP2"}
+    assert game_files.parse_ids("jeeves_drops=JD2,=x,blib2=") == {"jeeves_drops": "JD2"}
 
 
 def test_pinned_modes(monkeypatch):
@@ -222,17 +222,18 @@ def test_death_log_tailer_switches_to_the_new_mod_storage_file(monkeypatch):
 
 
 def test_stats_readers_find_the_42_23_files(monkeypatch):
-    sftp = FakeSftp({MS + "/ap/Aegis/Player/stats.txt": "S|ann|1",
+    index = "BLib2/mods/blib2/leaderboards/index.json"
+    sftp = FakeSftp({MS + "/blib2/" + index: "{}",
                      MS + "/blib2/BLib2/mods/barangaytales2/progression.json": "{}"}, dirs={MS})
     setup(monkeypatch, sftp)
-    bot = types.SimpleNamespace(config=cfg(AEGIS_STATS_PATH="", BT_PROGRESSION_PATH=""))
-    assert run(aegis_stats.resolve_path(bot)) == MS + "/ap/Aegis/Player/stats.txt"
+    bot = types.SimpleNamespace(config=cfg(BT_PROGRESSION_PATH=""))
+    assert run(game_files.resolve_read(lb_files.INDEX))[0] == MS + "/blib2/" + index
     assert run(bt_progression.resolve_export_path(bot)) == MS + "/blib2/BLib2/mods/barangaytales2/progression.json"
-    bot.config.AEGIS_STATS_PATH = "/x/stats.txt"
-    assert run(aegis_stats.resolve_path(bot)) == "/x/stats.txt", "an explicit path wins"
-    setup(monkeypatch, FakeSftp())
-    bot.config.AEGIS_STATS_PATH = ""
-    assert run(aegis_stats.resolve_path(bot)) == LUA + "/Aegis/Player/stats.txt"
+    sftp.files = {MS + "/blib2-wip/" + index: "{}"}
+    setup(monkeypatch, sftp, MOD_STORAGE_IDS="blib2=blib2-wip")
+    assert run(game_files.resolve_read(lb_files.INDEX))[0] == MS + "/blib2-wip/" + index
+    setup(monkeypatch, FakeSftp({LUA + "/" + index: "{}"}))
+    assert run(game_files.resolve_read(lb_files.INDEX))[0] == LUA + "/" + index, "42.22"
 
 
 def test_noclip_uses_noclipplayer_on_42_23(monkeypatch):

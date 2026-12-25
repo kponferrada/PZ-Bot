@@ -1,0 +1,41 @@
+{
+"format":1,"kind":"weeks","season":"w-1764547200000-4821",
+"boards":{
+"barangaytales2.factions":{"of":"factions","weeks":{
+"2026-W50":{"revision":1,"from":"2026-12-07","to":"2026-12-13","rows":[
+{"place":1,"key":"faction:The Reds","value":4066,"name":"The Reds","title":"Alamat ng Barangay"},
+{"place":2,"key":"faction:kapit","value":3166,"name":"Kapit-Bahay","title":"Bayani ng Barangay"},
+{"place":3,"key":"faction:ultimos","value":2266,"name":"Los \u00daltimos \ud83d\udd25","title":"Tanod ng Barangay"}
+]},
+"2026-W51":{"revision":1,"from":"2026-12-14","to":"2026-12-20","rows":[
+{"place":1,"key":"faction:ultimos","value":4066,"name":"Los \u00daltimos \ud83d\udd25","title":"Alamat ng Barangay"},
+{"place":2,"key":"faction:kapit","value":3366,"name":"Kapit-Bahay","title":"Bayani ng Barangay"},
+{"place":3,"key":"faction:The Reds","value":2666,"name":"The Reds","title":"Tanod ng Barangay"}
+]}
+}},
+"barangaytales2.reputation":{"of":"players","weeks":{
+"2026-W50":{"revision":1,"from":"2026-12-07","to":"2026-12-13","rows":[
+{"place":1,"key":"user:Ann","value":4066,"name":"Ann","title":"Alamat ng Barangay"},
+{"place":2,"key":"user:bob","value":3745,"name":"bob","title":"Bayani ng Barangay"},
+{"place":3,"key":"user:\u00d1and\u00fa_99","value":3424,"name":"\u00d1and\u00fa_99","title":"Tanod ng Barangay"},
+{"place":4,"key":"user:x_Dark Lord_x","value":3103,"name":"x_Dark Lord_x","title":"Kagawad"},
+{"place":5,"key":"steam:76561190000000001","value":2782,"name":"mang_kanor","title":"Kapitbahay"},
+{"place":6,"key":"user:@everyone","value":2461,"name":"@everyone"},
+{"place":7,"key":"user:a","value":2140,"name":"a"}
+]},
+"2026-W51":{"revision":2,"from":"2026-12-14","to":"2026-12-20","rows":[
+{"place":1,"key":"user:tess","value":4066,"name":"tess","title":"Alamat ng Barangay"},
+{"place":2,"key":"user:Tess","value":3816,"name":"Tess","title":"Bayani ng Barangay"},
+{"place":3,"key":"user:juan\\dela","value":3566,"name":"juan\\dela","title":"Tanod ng Barangay"},
+{"place":4,"key":"user:VeryLongLoginNameThatNeverSeemsToEnd","value":3316,"name":"VeryLongLoginNameThatNeverSeemsToEnd","title":"Kagawad"},
+{"place":5,"key":"user:a","value":3066,"name":"a","title":"Kapitbahay"},
+{"place":6,"key":"user:@everyone","value":2816,"name":"@everyone"},
+{"place":7,"key":"steam:76561190000000001","value":2566,"name":"mang_kanor"},
+{"place":8,"key":"user:x_Dark Lord_x","value":2316,"name":"x_Dark Lord_x"},
+{"place":9,"key":"user:\u00d1and\u00fa_99","value":2066,"name":"\u00d1and\u00fa_99"},
+{"place":10,"key":"user:bob","value":1816,"name":"bob"},
+{"place":11,"key":"user:Ann","value":1566,"name":"Ann"}
+]}
+}}
+}
+}

@@ -1,0 +1,21 @@
+{
+"format":1,"kind":"day","season":"w-1764547200000-4821","day":"2026-12-23","closed":true,
+"playerStats":["barangaytales2.eventsWon","barangaytales2.quests","barangaytales2.reputation","barangaytales2.skills","bossKills","deaths","distance","driven","drivingSeconds","hoursSurvived","mutantKills","npc:Bandits","npc:Pulang Araw","npcHostile","npcKills","npcNeutral","playSeconds","pvpDeaths","pvpKills","sneakDistance","sprinterKills","zombieKills"],
+"players":{
+"user:@everyone":[0,6,784,0,0,0,4436.491,7246.398,811,27.833,3,0,0,0,0,0,13840,1,0,59.424,1,189],
+"user:Ann":[1,5,435,2,0,0,6180.779,1851.963,1836,21.169,0,0,0,0,0,0,7136,0,0,74.536,6,184],
+"user:Tess":[0,1,263,2,0,0,2909.783,605.641,841,29.493,3,0,0,0,0,0,15609,0,0,74.404,6,228],
+"user:VeryLongLoginNameThatNeverSeemsToEnd":[1,5,319,1,1,1,4046.778,14654.475,162,28.481,4,7,0,7,7,0,10355,0,0,279.479,2,94],
+"user:a":[1,1,610,0,0,0,981.073,17929.524,993,24.944,0,0,0,0,0,0,6197,1,0,125.109,2,135],
+"user:bob":[0,4,87,0,0,1,8372.147,17109.253,1991,37.126,4,0,2,0,2,2,17356,0,0,134.685,2,37],
+"user:juan\\dela":[1,5,50,0,0,0,980.619,7029.337,1956,3.13,2,7,0,7,7,0,2706,0,1,265.552,6,226],
+"user:x_Dark Lord_x":[1,5,690,0,0,0,8630.46,9506.084,480,25.783,0,0,2,0,2,2,8001,0,0,164.101,4,235],
+"user:\u00d1and\u00fa_99":[0,1,267,0,0,2,8279.281,19248.698,1283,25.82,2,0,2,0,2,2,10014,0,0,75.538,1,119]
+},
+"factionStats":["barangaytales2.factionKills","barangaytales2.factionReputation"],
+"factions":{
+"faction:The Reds":[447,572],
+"faction:kapit":[582,1220],
+"faction:ultimos":[283,1103]
+}
+}

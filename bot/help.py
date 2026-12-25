@@ -74,8 +74,9 @@ _COMMANDS: dict[str, list[tuple[str, str]]] = {
         ("/myrank", "Show your in-game rank and chat colour."),
     ],
     "📊 Stats & Leaderboards": [
-        ("/stats <username>", "Show a player's Aegis Panel stats (kills, deaths, playtime)."),
-        ("/leaderboard <kind>", "Top 10 players by a stat (zombie kills, deaths, playtime…)."),
+        ("/leaderboard [board] [period]", "The leader of every board, or one board: players or factions, today to all time, a past week or your own dates."),
+        ("/stats [player] [period]", "A player card: every figure with its place, a graph by day, past lives and last weeks. Empty = your own card."),
+        ("/leaderboardsync [action]", "The bot's copy of the leaderboards: how fresh it is, or Continue after a new season or a restored backup. [admin]"),
         ("/rpleaderboard [board] [limit]", "Barangay Tales weekly RP leaderboard (players and factions) + the title each top-5 place earns."),
         ("/repboard [board] [period]", "Barangay Tales reputation board poster: top 5 survivors and/or factions: this week, last week's winners or all time."),
     ],

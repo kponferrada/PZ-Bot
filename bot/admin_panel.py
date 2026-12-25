@@ -122,6 +122,7 @@ GROUPS = (
         Action("features", "Features", "features", "\U0001f4cb"),
         Action("enable", "Enable", "enable", "\U0001f7e2", GREEN),
         Action("disable", "Disable", "disable", "\U0001f534", RED),
+        Action("leaderboardsync", "Leaderboard copy", "leaderboardsync", "\U0001f4ca"),
         Action("seasoninfo", "Season", "seasoninfo", "\U0001f5d3️"),
         Action("seasonreset", "New season", "seasonreset", "\U0001f9f9", RED),
     )),

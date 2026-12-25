@@ -1,0 +1,16 @@
+{
+"format":1,"kind":"lives","season":"w-1764547200000-4821",
+"players":{
+"steam:76561190000000001":[{"died":1797800008455,"days":7.61,"kills":654,"name":"Kanor <b>Reyes</b>","weapon":{"item":"Base.Axe","name":"Axe","kills":300}},{"died":1797710005122,"days":21.991,"kills":765,"name":"Kanor <b>Reyes</b>"}],
+"user:Ann":[{"died":1797800008290,"days":7.122,"kills":381,"name":"Ann Cruz","weapon":{"item":"Base.Axe","name":"Axe","kills":19}},{"died":1797710003259,"days":5.463,"kills":165,"name":"Ann Cruz"}],
+"user:Tess":[{"died":1797800003345,"days":10.987,"kills":848,"name":"Tess Lim","weapon":{"item":"Base.Axe","name":"Axe","kills":244}}],
+"user:VeryLongLoginNameThatNeverSeemsToEnd":[{"died":1797800008399,"days":10.923,"kills":48,"name":"Maximiliana Bartholomea Montgomery-Featherstonehaugh Dela Cruz","weapon":{"item":"Base.Axe","name":"Axe","kills":68}},{"died":1797710008001,"days":6.818,"kills":668,"name":"Maximiliana Bartholomea Montgomery-Featherstonehaugh Dela Cruz"},{"died":1797620000746,"days":0.669,"kills":2,"name":"Maximiliana Bartholomea Montgomery-Featherstonehaugh Dela Cruz","weapon":{"item":"Base.Axe","name":"Axe","kills":291}}],
+"user:a":[{"died":1797800002447,"days":8.729,"kills":640,"name":"A","weapon":{"item":"Base.Axe","name":"Axe","kills":222}}],
+"user:bob":[{"died":1797800005371,"days":26.862,"kills":172,"name":"Bob O'Neil","weapon":{"item":"Base.Axe","name":"Axe","kills":136}},{"died":1797710001885,"days":23.048,"kills":49,"name":"Bob O'Neil"}],
+"user:juan\\dela":[{"died":1797800004976,"days":3.191,"kills":365,"name":"Juan / Dela Cruz","weapon":{"item":"Base.Axe","name":"Axe","kills":274}},{"died":1797710003674,"days":12.397,"kills":308,"name":"Juan / Dela Cruz"}],
+"user:tess":[{"died":1797800002207,"days":0.423,"kills":820,"name":"Tess Lim","weapon":{"item":"Base.Axe","name":"Axe","kills":125}}],
+"user:x_Dark Lord_x":[{"died":1797800006086,"days":7.943,"kills":377,"name":"Li \u5c0f\u660e","weapon":{"item":"Base.Axe","name":"Axe","kills":296}},{"died":1797710002395,"days":10.808,"kills":782,"name":"Li \u5c0f\u660e"},{"died":1797620001333,"days":13.268,"kills":180,"name":"Li \u5c0f\u660e","weapon":{"item":"Base.Axe","name":"Axe","kills":25}}],
+"user:zed":[{"died":1797800007386,"days":2.874,"kills":653,"weapon":{"item":"Base.Axe","name":"Axe","kills":75}}],
+"user:\u00d1and\u00fa_99":[{"died":1797800007422,"days":16.655,"kills":593,"name":"Jos\u00e9 \"Pepe\" Pe\u00f1a","weapon":{"item":"Base.Axe","name":"Axe","kills":54}},{"died":1797710004129,"days":29.789,"kills":644,"name":"Jos\u00e9 \"Pepe\" Pe\u00f1a"}]
+}
+}

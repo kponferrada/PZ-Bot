@@ -28,8 +28,10 @@ GROUP = Group("\U0001f3ae Player Panel", "Your rank, stats and the leaderboards.
                   Action("myrank", "My rank", "myrank", "\U0001f3c5", BLUE),
                   Action("onlineplayers", "Online players", "onlineplayers", "\U0001f465"),
                   Action("linkme", "Link account", "linkme", "\U0001f517"),
+                  Action("mycard", "My card", "stats", "\U0001faaa", fixed={"player": None, "period": None}),
                   Action("stats", "Player stats", "stats", "\U0001f4ca"),
-                  Action("leaderboard", "Leaderboard", "leaderboard", "\U0001f3c6"),
+                  Action("leaderboard", "Leaderboards", "leaderboard", "\U0001f3c6",
+                         fixed=dict.fromkeys(("board", "period", "show", "npc_group", "dates"))),
                   Action("rpleaderboard", "RP leaderboard", "rpleaderboard", "\U0001f4c8"),
                   Action("repboard", "Rep board", "repboard", "\U0001f396️"),
                   Action("whitelist", "Apply for whitelist", "whitelist", "\U0001f4dd", GREEN),
@@ -38,9 +40,8 @@ GROUPS = (GROUP,)
 # Under the status card (user, 2026-10-25): My rank, Online players, Player stats and
 # Leaderboards, plain (no emoji). The rest stay on /playerpanel.
 STATUS_KEYS = ("myrank", "onlineplayers", "stats", "leaderboard")
-_STATUS_LABELS = {"leaderboard": "Leaderboards"}
 STATUS_GROUP = Group(GROUP.title, GROUP.description, GROUP.colour,
-                     tuple(replace(a, emoji="", label=_STATUS_LABELS.get(a.key, a.label))
+                     tuple(replace(a, emoji="")
                            for a in GROUP.actions if a.key in STATUS_KEYS))
 ACTIONS = {a.key: a for a in GROUP.actions}
 

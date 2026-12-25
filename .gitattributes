@@ -9,3 +9,6 @@
 *.png binary
 *.ttf binary
 *.db  binary
+
+# BLib2 names their size and checksum in index.json: byte for byte
+bot/tests/fixtures/leaderboards/*.json -text

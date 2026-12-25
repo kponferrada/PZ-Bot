@@ -161,9 +161,13 @@ class Config:
         self.SFTP_SERVER_DB = _env("SFTP_SERVER_DB") or _join(self.SFTP_ZOMBOID_ROOT, "db/pzserver.db")
         self.SFTP_MODS_DIR = _env("SFTP_MODS_DIR")
 
-        # Aegis Panel player-stats ledger (authoritative stats source). Defaults
-        # to {SFTP_LUA_DIR}/Aegis/Player/stats.txt in aegis_stats.
-        self.AEGIS_STATS_PATH = _env("AEGIS_STATS_PATH")
+        # Leaderboards (lb_sync.py, stats.py). All 0 = off / not set.
+        # The "All boards" message that updates itself every 10 minutes:
+        self.LEADERBOARD_CHANNEL_ID = _env_int("LEADERBOARD_CHANNEL_ID", 0)
+        # The winners of each closed week (0 = LEADERBOARD_CHANNEL_ID):
+        self.WEEKLY_WINNERS_CHANNEL_ID = _env_int("WEEKLY_WINNERS_CHANNEL_ID", 0)
+        # Staff notice when copying the leaderboards stopped (0 = ADMIN_PANEL_CHANNEL_ID):
+        self.LEADERBOARD_STAFF_CHANNEL_ID = _env_int("LEADERBOARD_STAFF_CHANNEL_ID", 0)
 
         # Barangay Tales progression export (weekly RP leaderboard, ladder ranks).
         # Defaults to BT2's {SFTP_LUA_DIR}/BLib2/mods/barangaytales2/progression.json
@@ -410,7 +414,7 @@ class PZBot(commands.Bot):
         )
         lua_bridge.init(self)
 
-        for ext in ("player_tracker", "death_log", "rank_sync", "chat_relay", "siege_night",
+        for ext in ("lb_sync", "player_tracker", "death_log", "rank_sync", "chat_relay", "siege_night",
                     "jeeves_drops", "jamies_fortune", "jamies_collapse", "jeeves_modmanager", "server_status",
                     "restart_watch", "feature_controls", "whitelist", "stats", "weekly_rp", "cleanup",
                     "help", "admin_panel", "player_panel", "season", "game_admin",
@@ -808,7 +812,7 @@ async def cmd_playerlist(interaction: discord.Interaction) -> None:
     desc = "\n".join(lines)
     if len(players) > 25:
         desc += f"\n\n*...and {len(players) - 25} more*"
-    desc += "\n\n*Kills/deaths now come from Aegis Panel — try `/stats <name>` or `/leaderboard`.*"
+    desc += "\n\n*Kills, deaths and playtime: `/stats <name>` or `/leaderboard`.*"
     await _respond(interaction, f"Player Database ({len(players)} total)", description=desc)
 
 
